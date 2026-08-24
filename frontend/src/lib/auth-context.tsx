@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { apiClient } from '@/lib/api-client'
 import { auth } from '@/lib/auth'
-import type { components } from '@/api/schema'
 
 interface AuthContextValue {
   isAuthenticated: boolean
@@ -16,11 +15,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(() => auth.isAuthenticated())
 
   const login = useCallback(async (username: string, password: string) => {
-    // TokenObtainPair's generated schema marks `access`/`refresh` as required
-    // because drf-spectacular reuses the same serializer for the response;
-    // the request body only ever needs username/password.
     const { data, error } = await apiClient.POST('/api/auth/token/', {
-      body: { username, password } as unknown as components['schemas']['TokenObtainPair'],
+      body: { username, password },
     })
     if (error || !data) {
       throw new Error('Invalid username or password')

@@ -1,5 +1,6 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { QueryBoundary } from '@/components/QueryState'
@@ -40,7 +41,16 @@ export function OpportunityDetail() {
                 <CardTitle className="text-xl">{opportunity.data.title}</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">{opportunity.data.proposed_solution}</p>
               </div>
-              <Badge variant="secondary">{opportunity.data.status}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{opportunity.data.status}</Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link to={`/opportunities/${opportunity.data.id}/edit`} />}
+                >
+                  Edit
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
               <div>

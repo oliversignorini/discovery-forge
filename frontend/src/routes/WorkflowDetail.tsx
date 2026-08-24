@@ -1,23 +1,110 @@
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { QueryBoundary } from '@/components/QueryState'
+import { PainPointForm } from '@/components/forms/PainPointForm'
+import { WorkflowStepForm } from '@/components/forms/WorkflowStepForm'
+import type { PainPoint, WorkflowStep } from '@/api/authoring'
+import { useOpportunities, useWorkflow } from '@/hooks/use-domain-queries'
 import {
-  useOpportunities,
-  usePainPoints,
-  useWorkflow,
-  useWorkflowSteps,
-} from '@/hooks/use-domain-queries'
+  usePainPointsForEdit,
+  useReorderWorkflowSteps,
+  useWorkflowStepsForEdit,
+} from '@/hooks/use-authoring-mutations'
+
+function StepDialog({
+  workflowId,
+  nextSequence,
+  step,
+  trigger,
+}: {
+  workflowId: number
+  nextSequence: number
+  step?: WorkflowStep
+  trigger: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={trigger as ReactElement} />
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{step ? 'Edit step' : 'Add step'}</DialogTitle>
+        </DialogHeader>
+        <WorkflowStepForm
+          workflowId={workflowId}
+          nextSequence={nextSequence}
+          initial={step}
+          onSuccess={() => setOpen(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PainPointDialog({
+  workflowId,
+  steps,
+  painPoint,
+  trigger,
+}: {
+  workflowId: number
+  steps: { id: number; sequence: number; action: string }[]
+  painPoint?: PainPoint
+  trigger: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={trigger as ReactElement} />
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{painPoint ? 'Edit pain point' : 'Add pain point'}</DialogTitle>
+        </DialogHeader>
+        <PainPointForm
+          workflowId={workflowId}
+          steps={steps}
+          initial={painPoint}
+          onSuccess={() => setOpen(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export function WorkflowDetail() {
   const params = useParams<{ id: string }>()
   const workflowId = Number(params.id)
 
   const workflow = useWorkflow(workflowId)
-  const steps = useWorkflowSteps(workflowId)
-  const painPoints = usePainPoints(workflowId)
+  const steps = useWorkflowStepsForEdit(workflowId)
+  const painPoints = usePainPointsForEdit(workflowId)
   const opportunities = useOpportunities({ workflow: workflowId })
+  const reorderSteps = useReorderWorkflowSteps(workflowId)
+
+  const sortedSteps = (steps.data ?? []).slice().sort((a, b) => a.sequence - b.sequence)
+  const nextSequence = sortedSteps.length
+    ? Math.max(...sortedSteps.map((s) => s.sequence)) + 1
+    : 1
+
+  function moveStep(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= sortedSteps.length) return
+    const ids = sortedSteps.map((s) => s.id)
+    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+    reorderSteps.mutate(ids)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -29,7 +116,12 @@ export function WorkflowDetail() {
                 <CardTitle className="text-xl">{workflow.data.name}</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">{workflow.data.description}</p>
               </div>
-              <Badge variant="secondary">{workflow.data.status}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{workflow.data.status}</Badge>
+                <Button size="sm" variant="outline" render={<Link to={`/workflows/${workflowId}/edit`} />}>
+                  Edit
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
@@ -54,12 +146,17 @@ export function WorkflowDetail() {
       </QueryBoundary>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>Steps</CardTitle>
+          <StepDialog
+            workflowId={workflowId}
+            nextSequence={nextSequence}
+            trigger={<Button size="sm">Add step</Button>}
+          />
         </CardHeader>
         <CardContent>
           <QueryBoundary isLoading={steps.isLoading} isError={steps.isError} error={steps.error}>
-            {steps.data?.results.length ? (
+            {sortedSteps.length ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -68,45 +165,95 @@ export function WorkflowDetail() {
                     <TableHead>Action</TableHead>
                     <TableHead>Pain level</TableHead>
                     <TableHead>Risk level</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {steps.data.results
-                    .slice()
-                    .sort((a, b) => a.sequence - b.sequence)
-                    .map((step) => (
-                      <TableRow key={step.id}>
-                        <TableCell>{step.sequence}</TableCell>
-                        <TableCell>{step.actor}</TableCell>
-                        <TableCell>{step.action}</TableCell>
-                        <TableCell>{step.pain_level ?? '—'}</TableCell>
-                        <TableCell>{step.risk_level ?? '—'}</TableCell>
-                      </TableRow>
-                    ))}
+                  {sortedSteps.map((step, index) => (
+                    <TableRow key={step.id}>
+                      <TableCell>{step.sequence}</TableCell>
+                      <TableCell>{step.actor}</TableCell>
+                      <TableCell>{step.action}</TableCell>
+                      <TableCell>{step.pain_level ?? '—'}</TableCell>
+                      <TableCell>{step.risk_level ?? '—'}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={index === 0 || reorderSteps.isPending}
+                            onClick={() => moveStep(index, -1)}
+                            aria-label="Move step up"
+                          >
+                            <ArrowUpIcon />
+                          </Button>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={index === sortedSteps.length - 1 || reorderSteps.isPending}
+                            onClick={() => moveStep(index, 1)}
+                            aria-label="Move step down"
+                          >
+                            <ArrowDownIcon />
+                          </Button>
+                          <StepDialog
+                            workflowId={workflowId}
+                            nextSequence={nextSequence}
+                            step={step}
+                            trigger={
+                              <Button size="icon-sm" variant="ghost" aria-label="Edit step">
+                                <PencilIcon />
+                              </Button>
+                            }
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             ) : (
               <p className="text-sm text-muted-foreground">No steps recorded.</p>
+            )}
+            {reorderSteps.isError && (
+              <p className="mt-2 text-sm text-destructive">Could not reorder steps. Try again.</p>
             )}
           </QueryBoundary>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>Pain points</CardTitle>
+          <PainPointDialog
+            workflowId={workflowId}
+            steps={sortedSteps}
+            trigger={<Button size="sm">Add pain point</Button>}
+          />
         </CardHeader>
         <CardContent>
           <QueryBoundary isLoading={painPoints.isLoading} isError={painPoints.isError} error={painPoints.error}>
-            {painPoints.data?.results.length ? (
+            {painPoints.data?.length ? (
               <ul className="flex flex-col divide-y">
-                {painPoints.data.results.map((pp) => (
+                {painPoints.data.map((pp) => (
                   <li key={pp.id} className="flex items-start justify-between gap-4 py-3">
                     <div>
                       <p className="font-medium">{pp.description}</p>
                       {pp.evidence && <p className="text-sm text-muted-foreground">{pp.evidence}</p>}
                     </div>
-                    <Badge variant="outline">{pp.category}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{pp.category}</Badge>
+                      <PainPointDialog
+                        workflowId={workflowId}
+                        steps={sortedSteps}
+                        painPoint={pp}
+                        trigger={
+                          <Button size="icon-sm" variant="ghost" aria-label="Edit pain point">
+                            <PencilIcon />
+                          </Button>
+                        }
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -118,8 +265,11 @@ export function WorkflowDetail() {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>Opportunities</CardTitle>
+          <Button size="sm" render={<Link to={`/opportunities/new?workflow=${workflowId}`} />}>
+            New opportunity
+          </Button>
         </CardHeader>
         <CardContent>
           <QueryBoundary

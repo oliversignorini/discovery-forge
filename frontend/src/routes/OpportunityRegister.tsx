@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { QueryBoundary } from '@/components/QueryState'
 import {
   Select,
@@ -134,6 +135,11 @@ export function OpportunityRegister() {
       <Card>
         <CardHeader>
           <CardTitle>Opportunities</CardTitle>
+          <CardAction>
+            <Button size="sm" render={<Link to="/opportunities/new" />}>
+              New opportunity
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
           <QueryBoundary
