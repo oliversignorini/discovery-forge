@@ -4,6 +4,13 @@ from rest_framework import serializers
 from .models import BusinessUnit, Control, PainPoint, System, Workflow, WorkflowStep
 
 
+class ReorderStepsSerializer(serializers.Serializer):
+    """Input for POST /api/workflows/{id}/reorder-steps/ — see
+    discovery.services.steps.reorder_steps, which this delegates to."""
+
+    ordered_step_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
 class BusinessUnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = BusinessUnit
