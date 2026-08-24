@@ -1,3 +1,8 @@
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from common.permissions import ReadAnyWriteAnalyst
@@ -8,10 +13,12 @@ from .serializers import (
     BusinessUnitSerializer,
     ControlSerializer,
     PainPointSerializer,
+    ReorderStepsSerializer,
     SystemSerializer,
     WorkflowSerializer,
     WorkflowStepSerializer,
 )
+from .services.steps import reorder_steps as reorder_steps_service
 
 
 class BusinessUnitViewSet(ModelViewSet):
@@ -31,6 +38,30 @@ class WorkflowViewSet(ModelViewSet):
     serializer_class = WorkflowSerializer
     permission_classes = [ReadAnyWriteAnalyst]
     filterset_class = WorkflowFilter
+
+    @extend_schema(request=ReorderStepsSerializer, responses=WorkflowStepSerializer(many=True))
+    @action(detail=True, methods=["post"], url_path="reorder-steps")
+    def reorder_steps(self, request, pk=None):
+        """Renumbers this workflow's steps via discovery.services.steps.reorder_steps —
+        never client-side, so the (workflow, sequence) unique constraint can't collide."""
+        workflow = get_object_or_404(Workflow, pk=pk)
+        serializer = ReorderStepsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            reorder_steps_service(workflow, serializer.validated_data["ordered_step_ids"])
+        except ValueError as exc:
+            raise serializers.ValidationError({"ordered_step_ids": str(exc)}) from exc
+        # drf-spectacular documents any many=True serializer response on a paginated
+        # viewset as a cursor page (it can't tell this action never paginates), so the
+        # response shape matches that documented contract instead of fighting it.
+        steps = workflow.steps.select_related("system").all()
+        return Response(
+            {
+                "next": None,
+                "previous": None,
+                "results": WorkflowStepSerializer(steps, many=True).data,
+            }
+        )
 
 
 class WorkflowStepViewSet(ModelViewSet):

@@ -4,6 +4,13 @@ from rest_framework import serializers
 from .models import BusinessUnit, Control, PainPoint, System, Workflow, WorkflowStep
 
 
+class ReorderStepsSerializer(serializers.Serializer):
+    """Input for POST /api/workflows/{id}/reorder-steps/ — see
+    discovery.services.steps.reorder_steps, which this delegates to."""
+
+    ordered_step_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
 class BusinessUnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = BusinessUnit
@@ -64,7 +71,7 @@ class WorkflowStepSerializer(serializers.ModelSerializer):
         ]
         # DRF auto-derives a UniqueConstraint validator from the model; disabled in
         # favour of the explicit check below, which also covers updates cleanly.
-        validators = []
+        validators: list = []
 
     def validate(self, attrs):
         workflow = attrs.get("workflow", getattr(self.instance, "workflow", None))

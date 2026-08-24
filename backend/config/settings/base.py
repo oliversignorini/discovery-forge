@@ -122,6 +122,11 @@ SPECTACULAR_SETTINGS = {
         "ScoreLevelEnum": "discovery.models.ScoreLevel.choices",
         "DataReadinessTriStateEnum": "opportunities.models.DataReadinessTriState.choices",
     },
+    # Generates separate FooRequest components without read-only fields (id,
+    # created_at, ...), so the generated TS client types create/update bodies
+    # correctly instead of demanding a client-supplied id. Additive — does not
+    # change any endpoint's runtime behaviour, only how the schema documents it.
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 # Django 6.0 Tasks API — backend is overridden per environment.
@@ -135,3 +140,6 @@ TASKS = {
 LLM_CLIENT = os.environ.get("LLM_CLIENT", "assistant.llm.fake.FakeLLMClient")
 LLM_DAILY_COST_CAP = float(os.environ.get("LLM_DAILY_COST_CAP", "5.00"))
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+# Sonnet for chat (design §8/§2). Matches prototypes/services/runner.py's
+# DEFAULT_PROTOTYPE_MODEL — same tier, different call site.
+ANTHROPIC_CHAT_MODEL = os.environ.get("ANTHROPIC_CHAT_MODEL", "claude-sonnet-4-5-20250929")
