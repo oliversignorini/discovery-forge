@@ -21,10 +21,49 @@ from django.http import (
 )
 from django.shortcuts import aget_object_or_404
 from django.views.decorators.csrf import csrf_exempt
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
 
-from .models import ChatSession
+from .models import ChatMessage, ChatSession
+from .serializers import ChatMessageSerializer, ChatSessionSerializer
+
+
+class ChatSessionViewSet(ModelViewSet):
+    """List/create/retrieve a user's own chat sessions. No update or delete —
+    a session's context is set once at creation; editing it mid-conversation
+    would contradict design §5's 'rebuilt every turn from *this* context'."""
+
+    serializer_class = ChatSessionSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return ChatSession.objects.none()
+        return ChatSession.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class ChatMessageViewSet(ReadOnlyModelViewSet):
+    """Read a user's own message history (with resolved citations) — the
+    write path is exclusively POST .../messages/ below, never this."""
+
+    serializer_class = ChatMessageSerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["session"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return ChatMessage.objects.none()
+        return (
+            ChatMessage.objects.filter(session__user=self.request.user)
+            .select_related("session")
+            .prefetch_related("citations")
+        )
 
 
 async def _authenticate(request) -> object | None:
