@@ -136,7 +136,7 @@ export function OpportunityRegister() {
         <CardHeader>
           <CardTitle>Opportunities</CardTitle>
           <CardAction>
-            <Button size="sm" render={<Link to="/opportunities/new" />}>
+            <Button size="sm" nativeButton={false} render={<Link to="/opportunities/new" />}>
               New opportunity
             </Button>
           </CardAction>

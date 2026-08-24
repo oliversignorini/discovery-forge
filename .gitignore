@@ -19,3 +19,4 @@ frontend/openapi-schema.yaml
 
 .DS_Store
 *.log
+.playwright-mcp/

@@ -118,7 +118,12 @@ export function WorkflowDetail() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary">{workflow.data.status}</Badge>
-                <Button size="sm" variant="outline" render={<Link to={`/workflows/${workflowId}/edit`} />}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link to={`/workflows/${workflowId}/edit`} />}
+                >
                   Edit
                 </Button>
               </div>
@@ -267,7 +272,11 @@ export function WorkflowDetail() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>Opportunities</CardTitle>
-          <Button size="sm" render={<Link to={`/opportunities/new?workflow=${workflowId}`} />}>
+          <Button
+            size="sm"
+            nativeButton={false}
+            render={<Link to={`/opportunities/new?workflow=${workflowId}`} />}
+          >
             New opportunity
           </Button>
         </CardHeader>

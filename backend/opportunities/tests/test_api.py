@@ -89,6 +89,17 @@ def test_opportunity_filter_by_value_uses_latest_score(analyst_client):
     assert ids == [opportunity.id]
 
 
+def test_opportunity_filter_by_workflow(analyst_client):
+    workflow = WorkflowFactory()
+    opportunity = AutomationOpportunityFactory(workflow=workflow)
+    AutomationOpportunityFactory()  # different workflow — must not show up
+
+    resp = analyst_client.get(f"/api/opportunities/?workflow={workflow.id}")
+
+    ids = [row["id"] for row in resp.data["results"]]
+    assert ids == [opportunity.id]
+
+
 def test_opportunity_score_endpoint_is_read_only(analyst_client):
     opportunity = AutomationOpportunityFactory()
     resp = analyst_client.post(

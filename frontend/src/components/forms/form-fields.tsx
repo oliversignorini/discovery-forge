@@ -50,7 +50,9 @@ export function ScaleSelect({
       onValueChange={(v) => onChange(v === UNSET ? null : Number(v))}
     >
       <SelectTrigger className="w-full">
-        <SelectValue placeholder={placeholder} />
+        {/* Select.Value renders the raw value string unless told how to format it —
+            without this it would literally show "__unset__" or "3" instead of a label. */}
+        <SelectValue>{(v: string) => (v === UNSET ? placeholder : v)}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={UNSET}>{placeholder}</SelectItem>
@@ -79,7 +81,9 @@ export function ChoiceSelect<T extends string>({
   return (
     <Select value={value} onValueChange={(v) => onChange(v as T)}>
       <SelectTrigger className="w-full">
-        <SelectValue placeholder={placeholder} />
+        <SelectValue>
+          {(v: T) => options.find((opt) => opt.value === v)?.label ?? placeholder}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options.map((opt) => (
@@ -110,7 +114,11 @@ export function OptionalSelect({
       onValueChange={(v) => onChange(v === UNSET ? null : Number(v))}
     >
       <SelectTrigger className="w-full">
-        <SelectValue placeholder={placeholder} />
+        <SelectValue>
+          {(v: string) =>
+            v === UNSET ? placeholder : (options.find((opt) => String(opt.value) === v)?.label ?? v)
+          }
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={UNSET}>{placeholder}</SelectItem>

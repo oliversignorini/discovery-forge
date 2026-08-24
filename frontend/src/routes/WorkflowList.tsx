@@ -14,7 +14,7 @@ export function WorkflowList() {
       <CardHeader>
         <CardTitle>Workflows</CardTitle>
         <CardAction>
-          <Button size="sm" render={<Link to="/workflows/new" />}>
+          <Button size="sm" nativeButton={false} render={<Link to="/workflows/new" />}>
             New workflow
           </Button>
         </CardAction>
