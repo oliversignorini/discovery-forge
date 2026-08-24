@@ -390,9 +390,8 @@ async def stream_chat_turn(
     )
 
     for proposal in proposed_actions:
-        if proposal.source_message_id is None:
-            proposal.source_message = message
-            await proposal.asave(update_fields=["source_message", "updated_at"])
+        proposal.source_message = message
+        await proposal.asave(update_fields=["source_message", "updated_at"])
 
     resolution = await sync_to_async(persist_citations)(message, full_text, ref_map)
 
