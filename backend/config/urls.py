@@ -17,4 +17,5 @@ urlpatterns = [
     path("api/", include("opportunities.urls")),
     path("api/", include("prototypes.urls")),
     path("api/", include("patterns.urls")),
+    path("api/", include("assistant.urls")),
 ]

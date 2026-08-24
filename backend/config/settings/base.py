@@ -135,3 +135,6 @@ TASKS = {
 LLM_CLIENT = os.environ.get("LLM_CLIENT", "assistant.llm.fake.FakeLLMClient")
 LLM_DAILY_COST_CAP = float(os.environ.get("LLM_DAILY_COST_CAP", "5.00"))
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+# Sonnet for chat (design §8/§2). Matches prototypes/services/runner.py's
+# DEFAULT_PROTOTYPE_MODEL — same tier, different call site.
+ANTHROPIC_CHAT_MODEL = os.environ.get("ANTHROPIC_CHAT_MODEL", "claude-sonnet-4-5-20250929")
