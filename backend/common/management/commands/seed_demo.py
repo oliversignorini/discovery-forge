@@ -106,6 +106,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        self._reset_seeded_data()
         analyst = self._seed_user()
         patterns = self._seed_patterns()
         self._seed_claims(analyst)
@@ -114,6 +115,21 @@ class Command(BaseCommand):
         self._seed_pattern_examples(patterns)
         self.stdout.write(self.style.SUCCESS("Seed complete."))
 
+    def _reset_seeded_data(self):
+        """Make re-running this command idempotent: a re-seed must produce a clean
+        workspace rather than accumulating duplicate workflows every run.
+
+        Workflow.objects.create() (not get_or_create) is used throughout this
+        command because names alone aren't a safe natural key across business
+        units, so instead we clear everything this command owns before
+        recreating it. PatternExample rows use a GenericForeignKey to the
+        workflow/opportunity object id, which does not cascade-delete, so they
+        are cleared explicitly first. BusinessUnit, System and ReusablePattern
+        rows are left alone — they're re-used via get_or_create.
+        """
+        PatternExample.objects.all().delete()
+        Workflow.objects.all().delete()
+
     def _seed_user(self):
         """Seed one user per role, each in its Group with a usable password.
 
@@ -121,13 +137,25 @@ class Command(BaseCommand):
         no members cannot demonstrate anything: the 403 paths and the reviewer-only
         proposal flow are only visible if you can actually log in as each role.
         Local synthetic demo data only — the password is deliberately trivial.
+
+        Root cause of a bug three worktrees independently hit and none tracked
+        down (blank demo.analyst/demo.reviewer password after seed_demo,
+        `check_password('demo')` -> False): `User.objects.get_or_create()`
+        calls the plain manager `.create()`, not `.create_user()`, so a newly
+        created row gets `password=""` (CharField's implicit default) rather
+        than a hashed value. Django's `has_usable_password()` only treats
+        `None` or an `!`-prefixed value as unusable — an empty string reads as
+        "usable" — so the old `if not user.has_usable_password()` guard below
+        skipped `set_password()` on exactly the freshly created row that
+        needed it, every time. Checking `user.password` directly first closes
+        that gap.
         """
         users = {}
         for username, role in (("demo.analyst", "analyst"), ("demo.reviewer", "reviewer")):
             user, _ = User.objects.get_or_create(
                 username=username, defaults={"email": f"{username}@example.com"}
             )
-            if not user.has_usable_password():
+            if not user.password or not user.has_usable_password():
                 user.set_password("demo")
                 user.save(update_fields=["password"])
             user.groups.set([Group.objects.get(name=role)])

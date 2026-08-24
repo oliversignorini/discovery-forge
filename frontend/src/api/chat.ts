@@ -5,22 +5,31 @@ export type ChatSession = components['schemas']['ChatSession']
 export type ChatMessage = components['schemas']['ChatMessage']
 export type ChatContextType = components['schemas']['ContextTypeEnum']
 
+/** `contextId` is null for global-scope sessions (design §4.5: `ChatSession.context_id`
+ * is nullable). The dashboard, register and other list pages fall back to this
+ * scope (TASK.md §4) — `context_type=global` sessions never carry a non-null id by
+ * convention, so filtering on `context_type` alone is sufficient when it's null. */
 export async function listChatSessions(
   contextType: ChatContextType,
-  contextId: number,
+  contextId: number | null,
 ): Promise<ChatSession[]> {
   const { data } = await apiClient.GET('/api/chat/sessions/', {
-    params: { query: { context_type: contextType, context_id: contextId } },
+    params: {
+      query:
+        contextId == null
+          ? { context_type: contextType }
+          : { context_type: contextType, context_id: contextId },
+    },
   })
   return data?.results ?? []
 }
 
 export async function createChatSession(
   contextType: ChatContextType,
-  contextId: number,
+  contextId: number | null,
 ): Promise<ChatSession> {
   const { data, error, response } = await apiClient.POST('/api/chat/sessions/', {
-    body: { context_type: contextType, context_id: contextId },
+    body: { context_type: contextType, context_id: contextId ?? undefined },
   })
   if (!response.ok || !data) throw new Error('Could not start a chat session.')
   if (error) throw new Error('Could not start a chat session.')
@@ -31,7 +40,7 @@ export async function createChatSession(
  * -updated_at) rather than starting a fresh one on every page visit. */
 export async function findOrCreateChatSession(
   contextType: ChatContextType,
-  contextId: number,
+  contextId: number | null,
 ): Promise<ChatSession> {
   const existing = await listChatSessions(contextType, contextId)
   if (existing.length) return existing[0]

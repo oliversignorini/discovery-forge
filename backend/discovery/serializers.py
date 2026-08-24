@@ -25,6 +25,9 @@ class SystemSerializer(serializers.ModelSerializer):
 
 class WorkflowSerializer(serializers.ModelSerializer):
     systems = serializers.SerializerMethodField()
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    business_unit_name = serializers.CharField(source="business_unit.name", read_only=True)
+    owner_username = serializers.CharField(source="owner.username", read_only=True, default=None)
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_systems(self, obj) -> list[int]:
@@ -36,7 +39,9 @@ class WorkflowSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "business_unit",
+            "business_unit_name",
             "owner",
+            "owner_username",
             "description",
             "current_state_summary",
             "desired_outcome",
@@ -44,6 +49,7 @@ class WorkflowSerializer(serializers.ModelSerializer):
             "frequency",
             "criticality",
             "status",
+            "status_display",
             "systems",
             "created_at",
             "updated_at",
@@ -87,6 +93,8 @@ class WorkflowStepSerializer(serializers.ModelSerializer):
 
 
 class PainPointSerializer(serializers.ModelSerializer):
+    category_display = serializers.CharField(source="get_category_display", read_only=True)
+
     class Meta:
         model = PainPoint
         fields = [
@@ -94,6 +102,7 @@ class PainPointSerializer(serializers.ModelSerializer):
             "workflow",
             "step",
             "category",
+            "category_display",
             "description",
             "frequency",
             "impact",
@@ -119,12 +128,15 @@ class PainPointSerializer(serializers.ModelSerializer):
 
 
 class ControlSerializer(serializers.ModelSerializer):
+    control_type_display = serializers.CharField(source="get_control_type_display", read_only=True)
+
     class Meta:
         model = Control
         fields = [
             "id",
             "step",
             "control_type",
+            "control_type_display",
             "description",
             "is_automated",
             "owner",

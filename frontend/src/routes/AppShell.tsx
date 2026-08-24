@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/ThemeToggle'
+import { ChatWidget } from '@/components/chat/ChatWidget'
 import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +42,7 @@ export function AppShell() {
         </div>
         <div className="flex items-center gap-3">
           {username && <span className="text-sm text-muted-foreground">{username}</span>}
+          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={logout}>
             Sign out
           </Button>
@@ -48,6 +51,7 @@ export function AppShell() {
       <main className="p-6">
         <Outlet />
       </main>
+      <ChatWidget />
     </div>
   )
 }

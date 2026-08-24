@@ -60,6 +60,21 @@ export const POLARITY_OPTIONS = [
   { value: 'anti_pattern', label: 'Anti-pattern' },
 ] as const
 
+// Order matches RecommendationId's TextChoices in backend/opportunities/models.py.
+// Labels only — used for filter option lists, which need the raw value to build
+// a query string. When rendering an actual score, use the API's
+// `primary_recommendation_display`/`primary_recommendation_meaning` instead
+// (TASK.md §2: don't hand-maintain label maps for anything the API can supply).
+export const RECOMMENDATION_OPTIONS = [
+  { value: 'gather_evidence', label: 'Gather evidence' },
+  { value: 'data_remediation_first', label: 'Data remediation first' },
+  { value: 'narrow_scope_or_add_controls', label: 'Narrow scope or add controls' },
+  { value: 'feasibility_spike', label: 'Feasibility spike' },
+  { value: 'build_prototype', label: 'Build prototype' },
+  { value: 'park', label: 'Park' },
+  { value: 'manual_triage', label: 'Manual triage' },
+] as const
+
 export const SYSTEM_TYPE_OPTIONS = [
   { value: 'core', label: 'Core' },
   { value: 'crm', label: 'CRM' },

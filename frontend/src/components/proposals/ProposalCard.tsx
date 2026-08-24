@@ -105,10 +105,10 @@ export function ProposalCard({ proposal }: { proposal: ProposedAction }) {
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={proposal.action_type === 'create' ? 'default' : 'outline'}>
-              {proposal.action_type === 'create' ? 'Create' : 'Update'}
+              {proposal.action_type_display}
             </Badge>
             <CardTitle className="text-base">{typeLabel}</CardTitle>
-            <Badge variant={STATUS_VARIANTS[proposal.status]}>{proposal.status.replace('_', ' ')}</Badge>
+            <Badge variant={STATUS_VARIANTS[proposal.status]}>{proposal.status_display}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
             Proposed {new Date(proposal.created_at).toLocaleString()}
@@ -131,7 +131,7 @@ export function ProposalCard({ proposal }: { proposal: ProposedAction }) {
             )}
           </p>
           {!isReviewer && isPending && (
-            <p className="text-xs text-amber-700 dark:text-amber-500">
+            <p className="text-xs text-rec-caution">
               You're signed in without reviewer/admin access — you can view this proposal but accepting or
               rejecting it will be refused.
             </p>

@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>frontend</title>
+    <script>
+      // Applied before paint so there's no flash of the wrong theme. Light is
+      // the default (TASK.md §6) — dark only if the user explicitly chose it.
+      try {
+        if (localStorage.getItem('discovery-forge:theme') === 'dark') {
+          document.documentElement.classList.add('dark')
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

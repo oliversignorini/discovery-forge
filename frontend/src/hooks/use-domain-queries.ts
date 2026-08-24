@@ -8,10 +8,10 @@ import {
   listWorkflows,
   listWorkflowSteps,
 } from '@/api/domain'
-import type { OpportunityFilters } from '@/types/domain'
+import type { OpportunityFilters, WorkflowFilters } from '@/types/domain'
 
-export function useWorkflows() {
-  return useQuery({ queryKey: ['workflows'], queryFn: listWorkflows })
+export function useWorkflows(filters: WorkflowFilters = {}) {
+  return useQuery({ queryKey: ['workflows', filters], queryFn: () => listWorkflows(filters) })
 }
 
 export function useWorkflow(id: number) {

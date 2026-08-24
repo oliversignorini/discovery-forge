@@ -6,6 +6,7 @@ import type {
   OpportunityFilters,
   PainPoint,
   Workflow,
+  WorkflowFilters,
   WorkflowStep,
 } from '@/types/domain'
 
@@ -25,8 +26,15 @@ async function getJson<T>(url: string): Promise<T> {
   return (await res.json()) as T
 }
 
-export function listWorkflows(): Promise<CursorPage<Workflow>> {
-  return getJson('/api/workflows/')
+export function listWorkflows(filters: WorkflowFilters = {}): Promise<CursorPage<Workflow>> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== '') {
+      params.set(key, String(value))
+    }
+  }
+  const query = params.toString()
+  return getJson(`/api/workflows/${query ? `?${query}` : ''}`)
 }
 
 export function getWorkflow(id: number): Promise<Workflow> {

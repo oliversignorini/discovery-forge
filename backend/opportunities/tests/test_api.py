@@ -100,6 +100,41 @@ def test_opportunity_filter_by_workflow(analyst_client):
     assert ids == [opportunity.id]
 
 
+def test_opportunity_serializer_includes_display_and_name_fields(analyst_client):
+    workflow = WorkflowFactory(name="First Notice of Loss")
+    opportunity = AutomationOpportunityFactory(workflow=workflow, ai_role="classify", status="identified")
+
+    resp = analyst_client.get(f"/api/opportunities/{opportunity.id}/")
+
+    assert resp.data["workflow_name"] == "First Notice of Loss"
+    assert resp.data["ai_role_display"] == "Classify"
+    assert resp.data["status_display"] == "Identified"
+
+
+def test_opportunity_score_includes_recommendation_display_and_meaning(analyst_client):
+    opportunity = AutomationOpportunityFactory()
+    OpportunityScoreFactory(opportunity=opportunity, primary_recommendation="build_prototype")
+
+    resp = analyst_client.get(f"/api/opportunities/{opportunity.id}/")
+
+    score = resp.data["latest_score"]
+    assert score["primary_recommendation_display"] == "Build prototype"
+    assert score["primary_recommendation_meaning"]
+
+
+def test_opportunity_filter_by_recommendation_uses_latest_score(analyst_client):
+    built = AutomationOpportunityFactory()
+    OpportunityScoreFactory(opportunity=built, primary_recommendation="park")
+    OpportunityScoreFactory(opportunity=built, primary_recommendation="build_prototype")
+    other = AutomationOpportunityFactory()
+    OpportunityScoreFactory(opportunity=other, primary_recommendation="park")
+
+    resp = analyst_client.get("/api/opportunities/?recommendation=build_prototype")
+
+    ids = [row["id"] for row in resp.data["results"]]
+    assert ids == [built.id]
+
+
 def test_opportunity_score_endpoint_is_read_only(analyst_client):
     opportunity = AutomationOpportunityFactory()
     resp = analyst_client.post(

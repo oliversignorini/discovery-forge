@@ -41,14 +41,19 @@ export interface Workflow {
   business_unit_name?: string
   description: string
   owner: number | null
-  owner_name?: string | null
+  owner_username?: string | null
   current_state_summary: string
   desired_outcome: string
   volume_per_month: number | null
   frequency: string
   criticality: string
   status: WorkflowStatus
-  systems: DomainSystem[]
+  status_display?: string
+  // Backend returns the derived list of system ids (discovery/serializers.py
+  // WorkflowSerializer.get_systems) — not nested System objects. Resolve
+  // names client-side via useSystems() (see WorkflowDetail.tsx) rather than
+  // assuming this shape carries `.name`.
+  systems: number[]
   created_at: string
   updated_at: string
 }
@@ -84,6 +89,7 @@ export interface PainPoint {
   workflow: number
   step: number | null
   category: PainPointCategory
+  category_display?: string
   description: string
   frequency: number | null
   impact: number | null
@@ -112,13 +118,19 @@ export interface AutomationOpportunity {
   title: string
   proposed_solution: string
   ai_role: AiRole
+  ai_role_display?: string
   human_in_loop_required: boolean
   suggested_next_experiment: string
   status: string
+  status_display?: string
   dr_input_structured: DataReadinessTristate
+  dr_input_structured_display?: string
   dr_programmatic_access: DataReadinessTristate
+  dr_programmatic_access_display?: string
   dr_labelled_history: DataReadinessTristate
+  dr_labelled_history_display?: string
   dr_pii_constraint: PiiConstraint
+  dr_pii_constraint_display?: string
   data_readiness_notes: string
   latest_score: OpportunityScore | null
   created_at: string
@@ -133,10 +145,17 @@ export interface OpportunityScore {
   risk: number | null
   data_readiness: number | null
   primary_recommendation: string
+  primary_recommendation_display?: string
+  primary_recommendation_meaning?: string
   matched_rule_ids: string[]
   rationale: Record<string, unknown>
   algorithm_version: string
   computed_at: string
+}
+
+export interface WorkflowFilters {
+  business_unit?: number
+  status?: string
 }
 
 export interface OpportunityFilters {
@@ -146,4 +165,5 @@ export interface OpportunityFilters {
   value?: number
   risk?: number
   data_readiness?: number
+  recommendation?: string
 }
