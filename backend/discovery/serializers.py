@@ -1,0 +1,126 @@
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from .models import BusinessUnit, Control, PainPoint, System, Workflow, WorkflowStep
+
+
+class BusinessUnitSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BusinessUnit
+        fields = ["id", "name", "description", "created_at", "updated_at"]
+
+
+class SystemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = System
+        fields = ["id", "name", "description", "system_type", "created_at", "updated_at"]
+
+
+class WorkflowSerializer(serializers.ModelSerializer):
+    systems = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_systems(self, obj) -> list[int]:
+        return list(obj.systems.values_list("id", flat=True))
+
+    class Meta:
+        model = Workflow
+        fields = [
+            "id",
+            "name",
+            "business_unit",
+            "owner",
+            "description",
+            "current_state_summary",
+            "desired_outcome",
+            "volume_per_month",
+            "frequency",
+            "criticality",
+            "status",
+            "systems",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class WorkflowStepSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WorkflowStep
+        fields = [
+            "id",
+            "workflow",
+            "sequence",
+            "actor",
+            "action",
+            "system",
+            "input_data",
+            "output_data",
+            "manual_effort_minutes",
+            "pain_level",
+            "risk_level",
+            "notes",
+            "created_at",
+            "updated_at",
+        ]
+        # DRF auto-derives a UniqueConstraint validator from the model; disabled in
+        # favour of the explicit check below, which also covers updates cleanly.
+        validators = []
+
+    def validate(self, attrs):
+        workflow = attrs.get("workflow", getattr(self.instance, "workflow", None))
+        sequence = attrs.get("sequence", getattr(self.instance, "sequence", None))
+        qs = WorkflowStep.objects.filter(workflow=workflow, sequence=sequence)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError(
+                {"sequence": "A step with this sequence already exists on this workflow."}
+            )
+        return attrs
+
+
+class PainPointSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PainPoint
+        fields = [
+            "id",
+            "workflow",
+            "step",
+            "category",
+            "description",
+            "frequency",
+            "impact",
+            "confidence",
+            "evidence",
+            "created_via_proposal_id",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_via_proposal_id"]
+
+    def validate(self, attrs):
+        """The model's own `clean()` only runs on already-saved instances (it
+        needs `self.step`/`self.workflow` resolved) — it does not cover the
+        create path, per the Phase 0 report. Validate the submitted pair here."""
+        workflow = attrs.get("workflow", getattr(self.instance, "workflow", None))
+        step = attrs.get("step", getattr(self.instance, "step", None))
+        if step is not None and workflow is not None and step.workflow_id != workflow.id:
+            raise serializers.ValidationError(
+                {"step": "Pain point step must belong to the same workflow as the pain point."}
+            )
+        return attrs
+
+
+class ControlSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Control
+        fields = [
+            "id",
+            "step",
+            "control_type",
+            "description",
+            "is_automated",
+            "owner",
+            "created_at",
+            "updated_at",
+        ]

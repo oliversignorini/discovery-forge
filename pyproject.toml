@@ -13,6 +13,7 @@ dependencies = [
     "django-tasks>=0.6",
     "anthropic>=0.34",
     "python-dotenv>=1.0",
+    "jsonschema>=4.20",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +26,9 @@ dev = [
     "mypy>=1.11",
     "django-stubs>=5.0",
 ]
+
+[tool.setuptools]
+packages = []
 
 [tool.ruff]
 line-length = 110

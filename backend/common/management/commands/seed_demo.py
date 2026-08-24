@@ -5,6 +5,7 @@ All data here is synthetic — no real names, no real claim data.
 """
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -29,59 +30,72 @@ from opportunities.models import (
     PiiConstraint,
     RecommendationId,
 )
-from patterns.models import PatternPolarity, ReusablePattern
+from patterns.models import PatternExample, PatternPolarity, ReusablePattern
 from prototypes.models import AgentPrototype, PromptVersion, TestCase
 
 User = get_user_model()
 
+# The six canonical reusable patterns from the source brief (see
+# docs/plans/2026-08-24-worktree-briefs.md) — these replace the six invented
+# placeholders that shipped in Phase 0 pending the real content.
 SEEDED_PATTERNS = [
     dict(
-        name="Draft-then-review for customer-facing text",
+        name="Draft-but-don't-send",
         polarity=PatternPolarity.PATTERN,
-        description="The assistant drafts customer-facing copy (acknowledgement emails, "
-        "coverage summaries); a human edits and sends. The AI never has send access.",
+        description="AI drafts an email or customer response; a human approves before it goes "
+        "out. The AI never has send access — approval is a gate, not a formality.",
         when_to_use="Any customer-facing communication step with legal or reputational exposure.",
-        risks="Reviewer fatigue can degrade into rubber-stamping if volume is high.",
+        risks="Reviewer fatigue can degrade into rubber-stamping if draft volume is high.",
     ),
     dict(
-        name="Structured extraction before automating a decision",
+        name="Classify-with-confirmation",
         polarity=PatternPolarity.PATTERN,
-        description="Automate the extraction/classification step first (structuring free-text "
-        "input) and leave the downstream decision manual until the extraction is proven.",
-        when_to_use="Workflows where the input is unstructured (emails, PDFs, free-text notes).",
-        risks="Extraction errors compound silently if nobody audits a sample.",
+        description="AI classifies incoming work (a request type, a routing category, an "
+        "extracted field); a user confirms before it is routed or acted on.",
+        when_to_use="Triage and intake steps where a wrong classification is cheap to catch "
+        "early and expensive to catch late.",
+        risks="Confirmation becomes rubber-stamping if the classifier is right often enough "
+        "that reviewers stop reading closely.",
     ),
     dict(
-        name="Anchor context over open-ended retrieval",
-        polarity=PatternPolarity.BEST_PRACTICE,
-        description="Pre-stuff the current object's context deterministically rather than "
-        "letting the model freely search; keep search as an escape hatch, not the default path.",
-        when_to_use="Any grounded-chat feature where the 'current object' is already known.",
-        risks="None significant if token budgets are respected; silent truncation is the failure mode.",
+        name="Retrieve-before-reasoning",
+        polarity=PatternPolarity.PATTERN,
+        description="AI must fetch policy or process context before recommending anything — "
+        "grounding a recommendation in retrieved evidence rather than parametric memory.",
+        when_to_use="Any recommendation that depends on rules, policy wording, or process "
+        "detail that changes over time and cannot be trusted to model memory.",
+        risks="Retrieval that silently fails or returns stale context makes a grounded-looking "
+        "answer just as wrong as an ungrounded one, only harder to spot.",
     ),
     dict(
-        name="Human floor on residual risk",
-        polarity=PatternPolarity.BEST_PRACTICE,
-        description="Human-in-the-loop reduces a risk score, but never below a floor — "
-        "'add a human' should narrow risk, not launder it away entirely.",
-        when_to_use="Any risk-scoring rubric where human review is a mitigating input.",
-        risks="Floor value itself is a judgement call and should be revisited with real incidents.",
+        name="Suggest-don't-write",
+        polarity=PatternPolarity.PATTERN,
+        description="AI proposes database updates; a user confirms the write-back. No code "
+        "path exists from the AI's output straight to a domain-table write.",
+        when_to_use="Any step where the AI's job is to update a record — a status, a field, a "
+        "classification — rather than just to inform a human.",
+        risks="If the confirmation step is too fast or too frequent, it stops functioning as "
+        "real review.",
     ),
     dict(
-        name="Automating around a broken source system",
-        polarity=PatternPolarity.ANTI_PATTERN,
-        description="Building an AI layer to compensate for a system nobody wants to fix, "
-        "instead of fixing or replacing the data source. The automation inherits the rot.",
-        when_to_use="Red flag when a proposed solution's main value is 'coping with System X'.",
-        risks="Locks in the broken system for longer because the pain becomes invisible.",
+        name="Evidence-first summary",
+        polarity=PatternPolarity.PATTERN,
+        description="AI summarises only from attached source material — no filling gaps from "
+        "general knowledge, and no summarising what wasn't actually provided.",
+        when_to_use="Any summary that a human will rely on without re-reading the source, "
+        "e.g. a claim history digest or a case-file recap.",
+        risks="A summary that silently omits an attached document reads as complete when it "
+        "isn't; the omission must be surfaced, not hidden.",
     ),
     dict(
-        name="Scoring without evidence",
-        polarity=PatternPolarity.ANTI_PATTERN,
-        description="Producing a confident numeric score (value, risk, readiness) when the "
-        "underlying inputs were never actually assessed — defaults masquerading as judgement.",
-        when_to_use="Red flag whenever a score field claims a value nobody entered.",
-        risks="Erodes trust in the whole scoring system once one fabricated number is found.",
+        name="Exception surfacing",
+        polarity=PatternPolarity.PATTERN,
+        description="AI flags unusual cases for humans rather than forcing them through "
+        "automation — the automation handles the common path and routes the rest out.",
+        when_to_use="Any workflow with a long tail of edge cases that would otherwise force a "
+        "choice between over-engineering the automation or silently mishandling exceptions.",
+        risks="If the exception threshold is tuned too loosely, everything gets flagged and the "
+        "automation adds review overhead instead of removing it.",
     ),
 ]
 
@@ -92,10 +106,11 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         analyst = self._seed_user()
-        self._seed_patterns()
+        patterns = self._seed_patterns()
         self._seed_claims(analyst)
         self._seed_finance(analyst)
         self._seed_motor_underwriting(analyst)
+        self._seed_pattern_examples(patterns)
         self.stdout.write(self.style.SUCCESS("Seed complete."))
 
     def _seed_user(self):
@@ -105,9 +120,41 @@ class Command(BaseCommand):
         return user
 
     def _seed_patterns(self):
+        patterns = {}
         for data in SEEDED_PATTERNS:
-            ReusablePattern.objects.get_or_create(name=data["name"], defaults={**data, "is_seeded": True})
+            pattern, _ = ReusablePattern.objects.get_or_create(
+                name=data["name"], defaults={**data, "is_seeded": True}
+            )
+            patterns[data["name"]] = pattern
         self.stdout.write(f"  seeded {len(SEEDED_PATTERNS)} reusable patterns")
+        return patterns
+
+    def _seed_pattern_examples(self, patterns):
+        """Link a pattern to a concrete workflow/opportunity only where the seeded
+        data genuinely demonstrates it. Three of the six patterns (suggest-don't-write,
+        evidence-first summary) have no seeded opportunity of the matching ai_role yet
+        — left unlinked rather than forcing a stretch example; see the worktree report."""
+        examples = [
+            (patterns["Draft-but-don't-send"], self.opp_draft_ack,
+             "Draft acknowledgement email — consultant reviews and sends, AI has no send access."),
+            (patterns["Classify-with-confirmation"], self.opp_fnol_extraction,
+             "Extracted FNOL fields sit in a review queue for the consultant to confirm before "
+             "they're keyed into ClaimsCore."),
+            (patterns["Retrieve-before-reasoning"], self.opp_invoice_match,
+             "Match proposals are retrieved from PO records before being suggested, not guessed."),
+            (patterns["Exception surfacing"], self.workflow_quoting,
+             "Referred quotes are exactly the exceptions this workflow routes to an "
+             "underwriter instead of forcing through the automated rating engine."),
+        ]
+        for pattern, target, notes in examples:
+            content_type = ContentType.objects.get_for_model(target)
+            PatternExample.objects.get_or_create(
+                pattern=pattern,
+                target_content_type=content_type,
+                target_object_id=target.pk,
+                defaults={"notes": notes},
+            )
+        self.stdout.write(f"  linked {len(examples)} pattern examples")
 
     # ------------------------------------------------------------------
     # Claims — built out deeply
@@ -264,6 +311,7 @@ class Command(BaseCommand):
             data_readiness_notes="Historic ClaimsCore records can serve as labels for extraction "
             "accuracy; claimant PII is present but access-controlled.",
         )
+        self.opp_fnol_extraction = opp1
         opp1.pain_points.set([pain_points[0], pain_points[1]])
         OpportunityScore.objects.create(
             opportunity=opp1,
@@ -292,6 +340,7 @@ class Command(BaseCommand):
             dr_labelled_history=DataReadinessTriState.PARTIAL,
             dr_pii_constraint=PiiConstraint.MANAGEABLE,
         )
+        self.opp_draft_ack = opp2
         opp2.pain_points.set([pain_points[4]])
         OpportunityScore.objects.create(
             opportunity=opp2,
@@ -451,6 +500,7 @@ class Command(BaseCommand):
             ai_role=AiRole.RETRIEVE,
             human_in_loop_required=True,
         )
+        self.opp_invoice_match = opp
         opp.pain_points.set([pp])
 
         expense_approval = Workflow.objects.create(
@@ -496,6 +546,7 @@ class Command(BaseCommand):
             criticality="high",
             status=WorkflowStatus.DISCOVERY,
         )
+        self.workflow_quoting = quoting
         steps = [
             WorkflowStep.objects.create(
                 workflow=quoting, sequence=1, actor="Underwriter",
