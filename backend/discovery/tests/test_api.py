@@ -124,7 +124,7 @@ def test_reorder_steps_endpoint_renumbers_via_service(analyst_client):
     )
 
     assert resp.status_code == 200
-    by_id = {row["id"]: row["sequence"] for row in resp.data}
+    by_id = {row["id"]: row["sequence"] for row in resp.data["results"]}
     assert by_id == {s3.id: 1, s1.id: 2, s2.id: 3}
 
 

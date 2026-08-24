@@ -122,6 +122,11 @@ SPECTACULAR_SETTINGS = {
         "ScoreLevelEnum": "discovery.models.ScoreLevel.choices",
         "DataReadinessTriStateEnum": "opportunities.models.DataReadinessTriState.choices",
     },
+    # Generates separate FooRequest components without read-only fields (id,
+    # created_at, ...), so the generated TS client types create/update bodies
+    # correctly instead of demanding a client-supplied id. Additive — does not
+    # change any endpoint's runtime behaviour, only how the schema documents it.
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 # Django 6.0 Tasks API — backend is overridden per environment.

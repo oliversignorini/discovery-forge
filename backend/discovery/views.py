@@ -51,8 +51,17 @@ class WorkflowViewSet(ModelViewSet):
             reorder_steps_service(workflow, serializer.validated_data["ordered_step_ids"])
         except ValueError as exc:
             raise serializers.ValidationError({"ordered_step_ids": str(exc)}) from exc
+        # drf-spectacular documents any many=True serializer response on a paginated
+        # viewset as a cursor page (it can't tell this action never paginates), so the
+        # response shape matches that documented contract instead of fighting it.
         steps = workflow.steps.select_related("system").all()
-        return Response(WorkflowStepSerializer(steps, many=True).data)
+        return Response(
+            {
+                "next": None,
+                "previous": None,
+                "results": WorkflowStepSerializer(steps, many=True).data,
+            }
+        )
 
 
 class WorkflowStepViewSet(ModelViewSet):
