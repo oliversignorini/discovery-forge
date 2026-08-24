@@ -153,13 +153,23 @@ class Command(BaseCommand):
         that gap.
         """
         users = {}
-        for username, role in (("demo.analyst", "analyst"), ("demo.reviewer", "reviewer")):
+        for username, role in (
+            ("demo.analyst", "analyst"),
+            ("demo.reviewer", "reviewer"),
+            ("admin", "admin"),
+        ):
             user, _ = User.objects.get_or_create(
                 username=username, defaults={"email": f"{username}@example.com"}
             )
             if not user.password or not user.has_usable_password():
-                user.set_password("demo")
+                user.set_password("admin" if role == "admin" else "demo")
                 user.save(update_fields=["password"])
+            # The admin role needs Django-admin access too, or /admin/ is
+            # unreachable in the demo: role groups gate the API, is_staff gates
+            # the admin site, and they are separate things.
+            if role == "admin" and not (user.is_staff and user.is_superuser):
+                user.is_staff = user.is_superuser = True
+                user.save(update_fields=["is_staff", "is_superuser"])
             user.groups.set([Group.objects.get(name=role)])
             users[role] = user
         return users["analyst"]
