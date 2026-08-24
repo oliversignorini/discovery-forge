@@ -64,7 +64,7 @@ class WorkflowStepSerializer(serializers.ModelSerializer):
         ]
         # DRF auto-derives a UniqueConstraint validator from the model; disabled in
         # favour of the explicit check below, which also covers updates cleanly.
-        validators = []
+        validators: list = []
 
     def validate(self, attrs):
         workflow = attrs.get("workflow", getattr(self.instance, "workflow", None))
