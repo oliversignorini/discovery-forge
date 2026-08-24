@@ -45,7 +45,7 @@ All six are done, though not in the brief's order — the MVP phasing was droppe
 | 1 — Discovery database | Models, admin, seeded sample data |
 | 2 — Opportunity scoring | Rules-table service, append-only scores, `rationale` explaining every component |
 | 3 — REST API layer | DRF, serializers, filters, permissions, API tests, OpenAPI |
-| 4 — React frontend | Dashboard, workflow, register, score cards, prototype/eval screens, review queue |
+| 4 — React frontend | Dashboard, workflow, register, score cards, review queue, authoring forms. **Correction:** there are no prototype-lab, evaluation or pattern-library React screens — this row originally claimed them. Those three are modelled, API-backed and tested, but reachable only through Django admin. Caught by the packaging worktree, not by this audit. |
 | 5 — AI chat, read-only | SSE streaming, grounded, citations resolved against the context window |
 | 6 — Proposed actions | Accept/reject, audit log, reviewer-only |
 
