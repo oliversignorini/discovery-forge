@@ -14,9 +14,12 @@ check: lint mypy migrate-check test frontend-check
 lint:
 	$(PYTHON) -m ruff check $(BACKEND)
 
+# The whole backend now type-checks, so check all of it rather than a
+# services/ allowlist. The allowlist had hidden three real errors in
+# assistant/views.py - the hand-rolled SSE auth path, the last place worth
+# leaving unchecked.
 mypy:
-	$(PYTHON) -m mypy $(BACKEND)/discovery/services $(BACKEND)/opportunities/services \
-		$(BACKEND)/prototypes/services $(BACKEND)/assistant/services $(BACKEND)/assistant/llm
+	$(PYTHON) -m mypy $(BACKEND)
 
 migrate-check:
 	cd $(BACKEND) && ../$(PYTHON) manage.py makemigrations --check --dry-run

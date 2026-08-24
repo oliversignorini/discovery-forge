@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 
 from asgiref.sync import sync_to_async
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import (
     HttpResponse,
     HttpResponseNotAllowed,
@@ -91,16 +92,24 @@ class ChatMessageViewSet(ReadOnlyModelViewSet):
         )
 
 
-async def _authenticate(request) -> object | None:
-    auth = JWTAuthentication()
+async def _authenticate(request) -> AbstractBaseUser | None:
+    """Returns the authenticated user, or None.
+
+    Typed concretely rather than as `object` so mypy can see through the
+    `is_authenticated` check at the call site — this is hand-rolled auth on the
+    one endpoint that bypasses DRF, so it is the last place to lose type safety.
+    """
+    def _authenticate_sync() -> AbstractBaseUser | None:
+        # sync_to_async's generic signature does not accept DRF's
+        # `authenticate` directly (its tuple element is inferred as Never), so
+        # unwrap the tuple here where the types are concrete.
+        result = JWTAuthentication().authenticate(request)
+        return None if result is None else result[0]
+
     try:
-        result = await sync_to_async(auth.authenticate)(request)
+        return await sync_to_async(_authenticate_sync)()
     except (InvalidToken, AuthenticationFailed):
         return None
-    if result is None:
-        return None
-    user, _token = result
-    return user
 
 
 def _format_sse(event: str, data: object) -> str:
