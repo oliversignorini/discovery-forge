@@ -298,6 +298,54 @@ dist/assets/index-BKtyjVLj.js                              289.15 kB │ gzip: 9
 ✓ built in 196ms
 ```
 
+## Post-review fix: `common.AuditEvent` still had a hard FK into `assistant`
+
+After this report was first written, a review caught that the same mistake I'd already found
+and fixed in `opportunities`/`patterns`/`discovery`/`prototypes` (Deviation 1 above) was still
+present in `common.models.AuditEvent`: `proposed_action = models.ForeignKey("assistant.ProposedAction", ...)`.
+This is worse than a domain-app violation — `common` is what every domain app *and* `assistant`
+itself import (for `TimeStampedModel`), so a hard FK from `common` to `assistant` closes a real
+cycle: `common -> assistant -> common`. The architecture test hadn't caught it because it only
+walked `ast.Import`/`ast.ImportFrom` nodes; a string-literal FK target (`"assistant.ProposedAction"`)
+never appears as either — Django resolves that string lazily at the ORM layer, not via a Python
+`import` statement, so it was invisible to an import-only check.
+
+Fixes applied:
+
+1. **`common/models.py`** — `AuditEvent.proposed_action` (FK) replaced with
+   `proposed_action_id = models.PositiveBigIntegerField(null=True, blank=True)`, matching the
+   `created_via_proposal_id` pattern already used on `PainPoint`, `AutomationOpportunity`,
+   `TestCase`, and `ReusablePattern`. No other code referenced the old field name (the admin's
+   `readonly_fields` is built dynamically from `_meta.fields`, so it needed no change).
+2. **Migration** — `common/migrations/0003_remove_auditevent_proposed_action_and_more.py`,
+   generated and applied; `makemigrations --check --dry-run` confirmed clean afterward.
+3. **`common/tests/test_architecture.py` rewritten** to close the actual detection gap, not just
+   patch the one instance:
+   - Renamed `DOMAIN_APPS` → `NON_ASSISTANT_APPS` and added `common` to the scanned set — it
+     needed the same guarantee as the four domain apps, since the dependency-direction rule is
+     really "nothing `assistant` depends on may depend back on `assistant`," and `common` is
+     exactly that.
+   - The scanner now walks every `ast.Constant` string in each file (not just import nodes) and
+     flags any that matches `^assistant\.[A-Za-z_]` — the shape of a lazy Django model reference
+     like `"assistant.ProposedAction"` or `"assistant.LLMCall"`. This is what an import-only check
+     structurally cannot see.
+   - Added two regression tests for the detector itself: one asserts it *does* catch a synthetic
+     file containing the exact pattern that slipped through (`models.ForeignKey("assistant.ProposedAction", ...)`
+     in a temp file), the other asserts it doesn't false-positive on an unrelated string. The
+     detector test file excludes its own module from the app-wide scan (it necessarily contains
+     the literal `"assistant.ProposedAction"` as fixture data for the first regression test), with
+     a comment explaining why — everything else in `common`, including its other test files, is
+     still scanned.
+4. **Full check suite rerun end-to-end**: `ruff check backend` clean, `mypy` over `services/`
+   clean, `makemigrations --check --dry-run` clean, `pytest backend -q` → **45 passed** (42 from
+   before + the 3 new architecture tests, with the old single `test_domain_app_does_not_import_assistant`
+   parametrization now covering `common` too), `npm run typecheck && npm run build` clean.
+
+One process note: the user committed all 107 files themselves after the initial build — I had
+left them untracked rather than committing on my own initiative, per the instruction to only
+commit when explicitly asked. Everything in this section was fixed on top of that commit and is
+currently uncommitted.
+
 ## Definition of done — verified
 
 1. `docker compose up -d` brings up Postgres — confirmed (remapped to host port 5433, see above).

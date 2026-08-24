@@ -44,13 +44,12 @@ class AuditEvent(TimeStampedModel):
     after = models.JSONField(null=True, blank=True)
 
     source = models.CharField(max_length=20, choices=AuditSource.choices)
-    proposed_action = models.ForeignKey(
-        "assistant.ProposedAction",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="audit_events",
-    )
+    # Provenance only — deliberately NOT a ForeignKey. `common` sits underneath every
+    # domain app (they all import TimeStampedModel from here) and `assistant` in turn
+    # imports domain apps, so a hard FK from `common` to `assistant.ProposedAction`
+    # would close a real import cycle: common -> assistant -> common. Same pattern as
+    # the *_via_proposal_id fields on the domain models (design §3 / review F2).
+    proposed_action_id = models.PositiveBigIntegerField(null=True, blank=True)
     request_id = models.CharField(max_length=64, blank=True)
 
     class Meta:
