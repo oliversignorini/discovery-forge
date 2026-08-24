@@ -1,0 +1,51 @@
+[project]
+name = "discovery-forge"
+version = "0.1.0"
+description = "DiscoveryForge — Agentic Discovery Analyst"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.0,<6.1",
+    "djangorestframework>=3.15",
+    "drf-spectacular>=0.27",
+    "djangorestframework-simplejwt>=5.3",
+    "django-filter>=24.2",
+    "psycopg[binary]>=3.1",
+    "django-tasks>=0.6",
+    "anthropic>=0.34",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-django>=4.8",
+    "pytest-asyncio>=0.24",
+    "factory-boy>=3.3",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "django-stubs>=5.0",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["backend"]
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+mypy_path = "backend"
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["tests.py", "test_*.py"]
+pythonpath = ["backend"]
+asyncio_mode = "auto"
