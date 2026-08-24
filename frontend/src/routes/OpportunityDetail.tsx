@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { QueryBoundary } from '@/components/QueryState'
+import { ChatPanel } from '@/components/chat/ChatPanel'
 import { useOpportunity } from '@/hooks/use-domain-queries'
 
 const COMPONENT_LABELS = {
@@ -34,6 +35,7 @@ export function OpportunityDetail() {
       error={opportunity.error}
     >
       {opportunity.data && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -164,6 +166,8 @@ export function OpportunityDetail() {
               </div>
             </CardContent>
           </Card>
+        </div>
+          <ChatPanel contextType="opportunity" contextId={opportunityId} />
         </div>
       )}
     </QueryBoundary>

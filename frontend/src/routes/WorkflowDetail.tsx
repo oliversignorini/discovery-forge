@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { QueryBoundary } from '@/components/QueryState'
+import { ChatPanel } from '@/components/chat/ChatPanel'
 import { PainPointForm } from '@/components/forms/PainPointForm'
 import { WorkflowStepForm } from '@/components/forms/WorkflowStepForm'
 import type { PainPoint, WorkflowStep } from '@/api/authoring'
@@ -107,6 +108,7 @@ export function WorkflowDetail() {
   }
 
   return (
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div className="flex flex-col gap-6">
       <QueryBoundary isLoading={workflow.isLoading} isError={workflow.isError} error={workflow.error}>
         {workflow.data && (
@@ -175,7 +177,7 @@ export function WorkflowDetail() {
                 </TableHeader>
                 <TableBody>
                   {sortedSteps.map((step, index) => (
-                    <TableRow key={step.id}>
+                    <TableRow key={step.id} id={`step-${step.id}`} className="scroll-mt-20">
                       <TableCell>{step.sequence}</TableCell>
                       <TableCell>{step.actor}</TableCell>
                       <TableCell>{step.action}</TableCell>
@@ -241,7 +243,7 @@ export function WorkflowDetail() {
             {painPoints.data?.length ? (
               <ul className="flex flex-col divide-y">
                 {painPoints.data.map((pp) => (
-                  <li key={pp.id} className="flex items-start justify-between gap-4 py-3">
+                  <li key={pp.id} id={`pain-point-${pp.id}`} className="flex items-start justify-between gap-4 py-3 scroll-mt-20">
                     <div>
                       <p className="font-medium">{pp.description}</p>
                       {pp.evidence && <p className="text-sm text-muted-foreground">{pp.evidence}</p>}
@@ -303,6 +305,10 @@ export function WorkflowDetail() {
           </QueryBoundary>
         </CardContent>
       </Card>
+    </div>
+      {Number.isFinite(workflowId) && (
+        <ChatPanel contextType="workflow" contextId={workflowId} />
+      )}
     </div>
   )
 }

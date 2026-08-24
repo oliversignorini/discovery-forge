@@ -54,6 +54,12 @@ export const PII_CONSTRAINT_OPTIONS = [
   { value: 'unknown', label: 'Unknown' },
 ] as const
 
+export const POLARITY_OPTIONS = [
+  { value: 'pattern', label: 'Pattern' },
+  { value: 'best_practice', label: 'Best practice' },
+  { value: 'anti_pattern', label: 'Anti-pattern' },
+] as const
+
 export const SYSTEM_TYPE_OPTIONS = [
   { value: 'core', label: 'Core' },
   { value: 'crm', label: 'CRM' },

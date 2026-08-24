@@ -50,7 +50,11 @@ export function OpportunityRegister() {
             onValueChange={(v) => setFilter('business_unit', v === ANY ? undefined : Number(v))}
           >
             <SelectTrigger className="w-48">
-              <SelectValue placeholder="Business unit" />
+              <SelectValue placeholder="Business unit">
+                {(v: string) =>
+                  v === ANY ? 'All business units' : (businessUnits.data?.results.find((bu) => String(bu.id) === v)?.name ?? v)
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>All business units</SelectItem>
@@ -67,7 +71,9 @@ export function OpportunityRegister() {
             onValueChange={(v) => setFilter('status', v === ANY || !v ? undefined : v)}
           >
             <SelectTrigger className="w-44">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder="Status">
+                {(v: string) => (v === ANY ? 'All statuses' : v)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>All statuses</SelectItem>
@@ -84,7 +90,9 @@ export function OpportunityRegister() {
             onValueChange={(v) => setFilter('value', v === ANY ? undefined : Number(v))}
           >
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="Value ≥" />
+              <SelectValue placeholder="Value ≥">
+                {(v: string) => (v === ANY ? 'Any value' : `Value ${v}`)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>Any value</SelectItem>
@@ -101,7 +109,9 @@ export function OpportunityRegister() {
             onValueChange={(v) => setFilter('risk', v === ANY ? undefined : Number(v))}
           >
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="Risk ≥" />
+              <SelectValue placeholder="Risk ≥">
+                {(v: string) => (v === ANY ? 'Any risk' : `Risk ${v}`)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>Any risk</SelectItem>
@@ -118,7 +128,9 @@ export function OpportunityRegister() {
             onValueChange={(v) => setFilter('data_readiness', v === ANY ? undefined : Number(v))}
           >
             <SelectTrigger className="w-44">
-              <SelectValue placeholder="Data readiness ≥" />
+              <SelectValue placeholder="Data readiness ≥">
+                {(v: string) => (v === ANY ? 'Any data readiness' : `Readiness ${v}`)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>Any data readiness</SelectItem>
