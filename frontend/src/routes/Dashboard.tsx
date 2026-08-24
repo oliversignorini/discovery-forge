@@ -66,7 +66,7 @@ export function Dashboard() {
                     <Link to={`/workflows/${wf.id}`} className="font-medium hover:underline">
                       {wf.name}
                     </Link>
-                    <Badge variant="secondary">{wf.status}</Badge>
+                    <Badge variant="secondary">{wf.status_display ?? wf.status}</Badge>
                   </li>
                 ))}
               </ul>

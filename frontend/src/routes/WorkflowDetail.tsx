@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { QueryBoundary } from '@/components/QueryState'
-import { ChatPanel } from '@/components/chat/ChatPanel'
 import { PainPointForm } from '@/components/forms/PainPointForm'
 import { WorkflowStepForm } from '@/components/forms/WorkflowStepForm'
 import type { PainPoint, WorkflowStep } from '@/api/authoring'
@@ -21,6 +20,7 @@ import { useOpportunities, useWorkflow } from '@/hooks/use-domain-queries'
 import {
   usePainPointsForEdit,
   useReorderWorkflowSteps,
+  useSystems,
   useWorkflowStepsForEdit,
 } from '@/hooks/use-authoring-mutations'
 
@@ -89,6 +89,7 @@ export function WorkflowDetail() {
   const workflowId = Number(params.id)
 
   const workflow = useWorkflow(workflowId)
+  const systems = useSystems()
   const steps = useWorkflowStepsForEdit(workflowId)
   const painPoints = usePainPointsForEdit(workflowId)
   const opportunities = useOpportunities({ workflow: workflowId })
@@ -108,7 +109,6 @@ export function WorkflowDetail() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div className="flex flex-col gap-6">
       <QueryBoundary isLoading={workflow.isLoading} isError={workflow.isError} error={workflow.error}>
         {workflow.data && (
@@ -119,7 +119,7 @@ export function WorkflowDetail() {
                 <p className="mt-1 text-sm text-muted-foreground">{workflow.data.description}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary">{workflow.data.status}</Badge>
+                <Badge variant="secondary">{workflow.data.status_display ?? workflow.data.status}</Badge>
                 <Button
                   size="sm"
                   variant="outline"
@@ -145,7 +145,12 @@ export function WorkflowDetail() {
               </div>
               <div>
                 <p className="text-muted-foreground">Systems</p>
-                <p className="font-medium">{workflow.data.systems.map((s) => s.name).join(', ') || '—'}</p>
+                <p className="font-medium">
+                  {workflow.data.systems
+                    .map((id) => systems.data?.find((s) => s.id === id)?.name)
+                    .filter(Boolean)
+                    .join(', ') || '—'}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -249,7 +254,7 @@ export function WorkflowDetail() {
                       {pp.evidence && <p className="text-sm text-muted-foreground">{pp.evidence}</p>}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline">{pp.category}</Badge>
+                      <Badge variant="outline">{pp.category_display ?? pp.category}</Badge>
                       <PainPointDialog
                         workflowId={workflowId}
                         steps={sortedSteps}
@@ -295,7 +300,7 @@ export function WorkflowDetail() {
                     <Link to={`/opportunities/${opp.id}`} className="font-medium hover:underline">
                       {opp.title}
                     </Link>
-                    <Badge variant="secondary">{opp.status}</Badge>
+                    <Badge variant="secondary">{opp.status_display ?? opp.status}</Badge>
                   </li>
                 ))}
               </ul>
@@ -305,10 +310,6 @@ export function WorkflowDetail() {
           </QueryBoundary>
         </CardContent>
       </Card>
-    </div>
-      {Number.isFinite(workflowId) && (
-        <ChatPanel contextType="workflow" contextId={workflowId} />
-      )}
     </div>
   )
 }

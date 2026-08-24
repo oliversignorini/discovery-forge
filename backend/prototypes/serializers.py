@@ -5,6 +5,12 @@ from .models import AgentPrototype, EvaluationResult, EvaluationRun, PromptVersi
 
 
 class AgentPrototypeSerializer(serializers.ModelSerializer):
+    # NOTE: `agent_type` is a free-text CharField with no `choices=` on the
+    # model (unlike TASK.md's description of it as a choice field) — there is
+    # no `get_agent_type_display` to expose, and adding `choices=` now would
+    # require a migration, which is out of scope here. See the worktree report.
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
     class Meta:
         model = AgentPrototype
         fields = [
@@ -18,6 +24,7 @@ class AgentPrototypeSerializer(serializers.ModelSerializer):
             "output_schema",
             "limitations",
             "status",
+            "status_display",
             "created_at",
             "updated_at",
         ]
@@ -132,6 +139,7 @@ class EvaluationResultSerializer(serializers.ModelSerializer):
     the `evaluation` worktree's runner and review flow, not this API layer."""
 
     final_verdict = serializers.CharField(read_only=True)
+    human_verdict_display = serializers.CharField(source="get_human_verdict_display", read_only=True)
 
     class Meta:
         model = EvaluationResult
@@ -145,6 +153,7 @@ class EvaluationResultSerializer(serializers.ModelSerializer):
             "judge_rationale",
             "judge_model",
             "human_verdict",
+            "human_verdict_display",
             "human_notes",
             "hallucination_flag",
             "citation_flag",

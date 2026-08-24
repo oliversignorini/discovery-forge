@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { QueryBoundary } from '@/components/QueryState'
-import { ChatPanel } from '@/components/chat/ChatPanel'
+import { RecommendationBadge } from '@/components/domain/RecommendationBadge'
+import { cn } from '@/lib/utils'
+import { NULL_SCORE_CLASSES, riskClasses } from '@/lib/recommendations'
 import { useOpportunity } from '@/hooks/use-domain-queries'
 
 const COMPONENT_LABELS = {
@@ -14,9 +16,20 @@ const COMPONENT_LABELS = {
   data_readiness: 'Data readiness',
 } as const
 
-function ScoreComponent({ label, score }: { label: string; score: number | null }) {
+function ScoreComponent({
+  label,
+  score,
+  isRisk,
+}: {
+  label: string
+  score: number | null
+  isRisk?: boolean
+}) {
+  // A null component is missing evidence, not a low score — it must look
+  // different in kind, not just in hue (design §9 null-propagation, TASK §5).
+  const classes = score == null ? NULL_SCORE_CLASSES : isRisk ? riskClasses(score) : ''
   return (
-    <div className="flex flex-col items-center gap-1 rounded-md border p-3">
+    <div className={cn('flex flex-col items-center gap-1 rounded-md border p-3', classes)}>
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-2xl font-semibold">{score ?? '—'}</span>
     </div>
@@ -35,7 +48,6 @@ export function OpportunityDetail() {
       error={opportunity.error}
     >
       {opportunity.data && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -44,7 +56,7 @@ export function OpportunityDetail() {
                 <p className="mt-1 text-sm text-muted-foreground">{opportunity.data.proposed_solution}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary">{opportunity.data.status}</Badge>
+                <Badge variant="secondary">{opportunity.data.status_display ?? opportunity.data.status}</Badge>
                 <Button
                   size="sm"
                   variant="outline"
@@ -58,7 +70,7 @@ export function OpportunityDetail() {
             <CardContent className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
               <div>
                 <p className="text-muted-foreground">AI role</p>
-                <p className="font-medium">{opportunity.data.ai_role}</p>
+                <p className="font-medium">{opportunity.data.ai_role_display ?? opportunity.data.ai_role}</p>
               </div>
               <div>
                 <p className="text-muted-foreground">Human in the loop</p>
@@ -84,6 +96,7 @@ export function OpportunityDetail() {
                         key={key}
                         label={COMPONENT_LABELS[key]}
                         score={opportunity.data!.latest_score![key]}
+                        isRisk={key === 'risk'}
                       />
                     ))}
                   </div>
@@ -92,9 +105,18 @@ export function OpportunityDetail() {
 
                   <div>
                     <p className="text-sm text-muted-foreground">Primary recommendation</p>
-                    <p className="text-lg font-semibold">
-                      {opportunity.data.latest_score.primary_recommendation}
-                    </p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <RecommendationBadge
+                        value={opportunity.data.latest_score.primary_recommendation}
+                        label={opportunity.data.latest_score.primary_recommendation_display}
+                        className="text-sm"
+                      />
+                    </div>
+                    {opportunity.data.latest_score.primary_recommendation_meaning && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        {opportunity.data.latest_score.primary_recommendation_meaning}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -150,24 +172,30 @@ export function OpportunityDetail() {
             <CardContent className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
                 <p className="text-muted-foreground">Input structured</p>
-                <p className="font-medium">{opportunity.data.dr_input_structured}</p>
+                <p className="font-medium">
+                  {opportunity.data.dr_input_structured_display ?? opportunity.data.dr_input_structured}
+                </p>
               </div>
               <div>
                 <p className="text-muted-foreground">Programmatic access</p>
-                <p className="font-medium">{opportunity.data.dr_programmatic_access}</p>
+                <p className="font-medium">
+                  {opportunity.data.dr_programmatic_access_display ?? opportunity.data.dr_programmatic_access}
+                </p>
               </div>
               <div>
                 <p className="text-muted-foreground">Labelled history</p>
-                <p className="font-medium">{opportunity.data.dr_labelled_history}</p>
+                <p className="font-medium">
+                  {opportunity.data.dr_labelled_history_display ?? opportunity.data.dr_labelled_history}
+                </p>
               </div>
               <div>
                 <p className="text-muted-foreground">PII constraint</p>
-                <p className="font-medium">{opportunity.data.dr_pii_constraint}</p>
+                <p className="font-medium">
+                  {opportunity.data.dr_pii_constraint_display ?? opportunity.data.dr_pii_constraint}
+                </p>
               </div>
             </CardContent>
           </Card>
-        </div>
-          <ChatPanel contextType="opportunity" contextId={opportunityId} />
         </div>
       )}
     </QueryBoundary>

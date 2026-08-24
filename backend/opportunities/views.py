@@ -34,6 +34,9 @@ class AutomationOpportunityViewSet(ModelViewSet):
                 latest_value=Subquery(latest_scores.values("value")[:1]),
                 latest_risk=Subquery(latest_scores.values("risk")[:1]),
                 latest_data_readiness=Subquery(latest_scores.values("data_readiness")[:1]),
+                latest_recommendation=Subquery(
+                    latest_scores.values("primary_recommendation")[:1]
+                ),
             )
         )
 

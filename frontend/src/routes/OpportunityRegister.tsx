@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { QueryBoundary } from '@/components/QueryState'
+import { RecommendationBadge } from '@/components/domain/RecommendationBadge'
 import {
   Select,
   SelectContent,
@@ -13,17 +14,8 @@ import {
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useBusinessUnits, useOpportunities } from '@/hooks/use-domain-queries'
+import { OPPORTUNITY_STATUS_OPTIONS, RECOMMENDATION_OPTIONS } from '@/lib/enums'
 import type { OpportunityFilters } from '@/types/domain'
-
-const STATUS_OPTIONS = [
-  'proposed',
-  'evaluating',
-  'prototyping',
-  'piloting',
-  'adopted',
-  'parked',
-  'rejected',
-]
 
 const SCALE_OPTIONS = [1, 2, 3, 4, 5]
 
@@ -72,14 +64,16 @@ export function OpportunityRegister() {
           >
             <SelectTrigger className="w-44">
               <SelectValue placeholder="Status">
-                {(v: string) => (v === ANY ? 'All statuses' : v)}
+                {(v: string) =>
+                  v === ANY ? 'All statuses' : (OPPORTUNITY_STATUS_OPTIONS.find((o) => o.value === v)?.label ?? v)
+                }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>All statuses</SelectItem>
-              {STATUS_OPTIONS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
+              {OPPORTUNITY_STATUS_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -141,6 +135,29 @@ export function OpportunityRegister() {
               ))}
             </SelectContent>
           </Select>
+
+          <Select
+            value={filters.recommendation ?? ANY}
+            onValueChange={(v) => setFilter('recommendation', v === ANY ? undefined : v)}
+          >
+            <SelectTrigger className="w-56">
+              <SelectValue placeholder="Recommendation">
+                {(v: string) =>
+                  v === ANY
+                    ? 'All recommendations'
+                    : (RECOMMENDATION_OPTIONS.find((o) => o.value === v)?.label ?? v)
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>All recommendations</SelectItem>
+              {RECOMMENDATION_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 
@@ -182,12 +199,17 @@ export function OpportunityRegister() {
                       </TableCell>
                       <TableCell>{opp.workflow_name ?? opp.workflow}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{opp.status}</Badge>
+                        <Badge variant="secondary">{opp.status_display ?? opp.status}</Badge>
                       </TableCell>
                       <TableCell>{opp.latest_score?.value ?? '—'}</TableCell>
                       <TableCell>{opp.latest_score?.risk ?? '—'}</TableCell>
                       <TableCell>{opp.latest_score?.data_readiness ?? '—'}</TableCell>
-                      <TableCell>{opp.latest_score?.primary_recommendation ?? '—'}</TableCell>
+                      <TableCell>
+                        <RecommendationBadge
+                          value={opp.latest_score?.primary_recommendation}
+                          label={opp.latest_score?.primary_recommendation_display}
+                        />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

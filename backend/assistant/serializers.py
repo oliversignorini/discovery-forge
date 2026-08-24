@@ -86,12 +86,15 @@ class ProposedActionSerializer(serializers.ModelSerializer):
     target_content_type_name = serializers.SerializerMethodField()
     parent_content_type_name = serializers.SerializerMethodField()
     applied_content_type_name = serializers.SerializerMethodField()
+    action_type_display = serializers.CharField(source="get_action_type_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
 
     class Meta:
         model = ProposedAction
         fields = [
             "id",
             "action_type",
+            "action_type_display",
             "target_content_type",
             "target_content_type_name",
             "target_object_id",
@@ -103,6 +106,7 @@ class ProposedActionSerializer(serializers.ModelSerializer):
             "source_message",
             "citations",
             "status",
+            "status_display",
             "reviewed_by",
             "reviewed_at",
             "applied_content_type",

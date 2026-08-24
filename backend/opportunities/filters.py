@@ -1,6 +1,6 @@
 import django_filters as filters
 
-from .models import AutomationOpportunity, OpportunityStatus
+from .models import AutomationOpportunity, OpportunityStatus, RecommendationId
 
 
 class AutomationOpportunityFilter(filters.FilterSet):
@@ -21,7 +21,13 @@ class AutomationOpportunityFilter(filters.FilterSet):
     value = filters.NumberFilter(field_name="latest_value")
     risk = filters.NumberFilter(field_name="latest_risk")
     data_readiness = filters.NumberFilter(field_name="latest_data_readiness")
+    # Targets the same latest-score annotation as value/risk/data_readiness above
+    # — recommendation lives only on OpportunityScore, never on the opportunity
+    # itself (design §4.2), so filtering it requires the same subquery approach.
+    recommendation = filters.ChoiceFilter(
+        field_name="latest_recommendation", choices=RecommendationId.choices
+    )
 
     class Meta:
         model = AutomationOpportunity
-        fields = ["workflow", "business_unit", "status", "value", "risk", "data_readiness"]
+        fields = ["workflow", "business_unit", "status", "value", "risk", "data_readiness", "recommendation"]

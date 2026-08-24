@@ -142,6 +142,24 @@ def test_reorder_steps_rejects_ids_outside_workflow(analyst_client):
     assert resp.status_code == 400
 
 
+def test_workflow_serializer_includes_display_and_name_fields(analyst_client):
+    bu = BusinessUnitFactory(name="Claims")
+    workflow = WorkflowFactory(business_unit=bu, status="evaluating")
+    resp = analyst_client.get(f"/api/workflows/{workflow.id}/")
+    assert resp.status_code == 200
+    assert resp.data["business_unit_name"] == "Claims"
+    assert resp.data["status"] == "evaluating"
+    assert resp.data["status_display"] == "Evaluating"
+
+
+def test_pain_point_serializer_includes_category_display(analyst_client):
+    pp = PainPointFactory(category="data_quality")
+    resp = analyst_client.get(f"/api/pain-points/{pp.id}/")
+    assert resp.status_code == 200
+    assert resp.data["category"] == "data_quality"
+    assert resp.data["category_display"] == "Data quality"
+
+
 def test_reorder_steps_requires_write_role(no_role_client):
     workflow = WorkflowFactory()
     step = WorkflowStepFactory(workflow=workflow, sequence=1)

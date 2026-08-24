@@ -36,7 +36,7 @@ export function ReviewQueue() {
           decide.
         </p>
         {roles && !hasRole('reviewer', 'admin') && (
-          <p className="text-sm text-amber-700 dark:text-amber-500">
+          <p className="text-sm text-rec-caution">
             You're signed in as {hasRole('analyst') ? 'an analyst' : 'a user without a review role'} — you
             can see everything below, but accepting or rejecting is restricted to reviewers and admins.
           </p>
