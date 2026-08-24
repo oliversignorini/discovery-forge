@@ -108,3 +108,49 @@ Owns routing, layout, auth, the generated client, and the dashboard. **No review
 - Dashboard, workflow detail, opportunity register with filters, opportunity detail with the score card showing every matched rule and its reason — not just the primary.
 - shadcn/ui. Use the generated TypeScript client; do not hand-write API types.
 - If an endpoint you need does not exist yet, code against the generated types and stub the call. Note the seam in your report.
+
+---
+
+# Wave 2
+
+Six worktrees are merged. The API, scoring, context builder, evaluation harness, patterns and the read-only frontend all exist on master. `make check` passes; do not break it.
+
+Three run now in parallel. `frontend-review` is held until `proposals` and `assistant-stream` land, because it consumes both.
+
+## Worktree: `assistant-stream`
+
+Owns the chat service, the SSE endpoint, and — newly assigned — the real `AnthropicClient`.
+
+- **Implement `AnthropicClient`.** It is currently a stub raising `NotImplementedError`. Satisfy the `LLMClient` protocol in `assistant/llm/base.py`: `stream` and `complete`, tool-use support, and an `LLMCall` row written for every call with tokens, cost estimate and latency. Sonnet for chat. Respect `LLM_DAILY_COST_CAP` — `check_daily_spend_cap()` already exists, call it.
+- `POST /api/chat/sessions/{id}/messages/` streaming over SSE, per design §5. ASGI is already configured.
+- The chat service returns an **async iterator**; the view is a thin wrapper. The service must be testable without HTTP.
+- Wire the hybrid loop: pre-stuffed anchor context from `assistant-core`'s `ContextBuilder`, plus its read-only tools. Do not rebuild either — they exist and are tested.
+- Context is rebuilt every turn with a rolling window of the last 10 messages (design §5). No summarisation.
+- Terminal SSE events after the final chunk: `citations`, `proposals`, `done`. Citation resolution is `assistant-core`'s — call it, don't reimplement it.
+- **`propose_action` is the only non-read tool.** It writes a `ProposedAction` row and nothing else. If `proposals` has not merged yet, write the row directly and leave acceptance alone — that service is theirs.
+- Every test uses `FakeLLMClient`. No test may make a network call.
+
+## Worktree: `proposals`
+
+Owns `assistant/services/proposals.py` and the accept/reject endpoints. Design §6 is the spec — follow it exactly.
+
+- Acceptance order matters: permission check → concurrency check → validation → write → audit.
+- **Reviewer or admin only.** `analyst` gets 403. Test that explicitly; `demo.analyst` and `demo.reviewer` now exist for exactly this.
+- **Validate at accept time, through the same DRF serializer the public API uses.** Not at propose time. This is the demonstration that the AI path has no privileged back door — make it obvious in the code and say so in a comment.
+- Concurrency: if `target.updated_at != target_version`, return **409** with a payload the reviewer can act on. Never silently overwrite.
+- On success: write in a transaction, set `applied_content_type` / `applied_object_id`, set `created_via_proposal_id` on the created row, emit an `AuditEvent` with `source=ai_proposal`.
+- "Edit then accept" replaces `payload` before validation and records `edited_accepted`.
+- Proposable types: `PainPoint`, `AutomationOpportunity` (data-readiness fields included), `TestCase`, `ReusablePattern`. **Create and update only — no deletes.**
+- Add a test asserting no code path writes a domain row from an LLM response without passing through acceptance.
+
+## Worktree: `frontend-authoring`
+
+Owns create and edit UI for the domain data. This was missed in wave 1 — the app is currently read-only, so nobody can add a workflow.
+
+- Create and edit forms for `Workflow`, `WorkflowStep`, `PainPoint`, `AutomationOpportunity`, and the opportunity's four data-readiness fields.
+- Step reordering in the UI. **Call the existing `reorder_steps` service through the API** — do not renumber client-side; the unique constraint will bite you.
+- Validation errors from DRF must surface on the right field, not as a toast. The cross-workflow pain-point rule in particular returns a field error — show it there.
+- shadcn form components, TanStack Query mutations with proper invalidation so a created workflow appears without a reload.
+- Use the generated TypeScript client. Run `make types` first; do not hand-write API types.
+- Delete is out of scope unless the API already exposes it.
+- Touch routing and nav as little as you can — `frontend-review` lands in the same files next.
