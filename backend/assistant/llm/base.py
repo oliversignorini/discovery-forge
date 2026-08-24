@@ -12,6 +12,20 @@ class Delta:
 
     text: str = ""
     done: bool = False
+    # Set on the terminal (done=True) delta by clients that write an LLMCall
+    # row per call (AnthropicClient). None for clients that don't (FakeLLMClient).
+    llm_call_id: int | None = None
+
+
+@dataclass
+class ToolCall:
+    """A tool-use request emitted by the model. `id` is the provider's tool-use
+    id, echoed back in the tool_result block so the model can match its request
+    to the response."""
+
+    id: str
+    name: str
+    input: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -21,6 +35,9 @@ class LLMResponse:
     output_tokens: int = 0
     stop_reason: str = "end_turn"
     raw: dict[str, Any] = field(default_factory=dict)
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    # Set by clients that write an LLMCall row per call (AnthropicClient).
+    llm_call_id: int | None = None
 
 
 class LLMClient(Protocol):
