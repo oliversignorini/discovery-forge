@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-discoveryforge}
+      POSTGRES_USER: ${POSTGRES_USER:-discoveryforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-discoveryforge}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-discoveryforge}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # db_worker:
+  #   build:
+  #     context: .
+  #     dockerfile: backend/Dockerfile
+  #   command: python manage.py db_worker
+  #   env_file: .env
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+
+volumes:
+  db_data:
