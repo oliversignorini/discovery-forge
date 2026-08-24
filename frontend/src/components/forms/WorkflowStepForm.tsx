@@ -81,7 +81,7 @@ export function WorkflowStepForm({
         <Field label="Actor" htmlFor="step-actor" error={fieldErrors.actor} required>
           <Input
             id="step-actor"
-            placeholder="e.g. Claims consultant"
+            placeholder="e.g. Customer service officer"
             value={actor}
             onChange={(e) => setActor(e.target.value)}
             required

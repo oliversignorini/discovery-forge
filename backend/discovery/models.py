@@ -93,7 +93,9 @@ class Workflow(TimeStampedModel):
 class WorkflowStep(TimeStampedModel):
     workflow = models.ForeignKey(Workflow, on_delete=models.CASCADE, related_name="steps")
     sequence = models.PositiveIntegerField()
-    actor = models.CharField(max_length=200, help_text="A role, e.g. 'Claims consultant' — not an account.")
+    actor = models.CharField(
+        max_length=200, help_text="A role, e.g. 'Customer service officer' — not an account."
+    )
     action = models.TextField()
     system = models.ForeignKey(
         System, null=True, blank=True, on_delete=models.SET_NULL, related_name="steps"
