@@ -12,8 +12,11 @@ export default defineConfig({
     },
   },
   server: {
+    // Several worktrees run their own backend at once, so a hardcoded :8000
+    // silently points this frontend at whichever one grabbed the port first.
+    // Set VITE_API_TARGET to pin it.
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': process.env.VITE_API_TARGET ?? 'http://localhost:8000',
     },
   },
 })
