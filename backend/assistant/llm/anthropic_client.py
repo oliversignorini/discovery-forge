@@ -93,7 +93,7 @@ class AnthropicClient:
     ) -> LLMResponse:
         await sync_to_async(check_daily_spend_cap)()
 
-        model = params.pop("model", None) or self.model
+        model: str = params.pop("model", None) or self.model  # type: ignore[assignment]
         max_tokens = params.pop("max_tokens", DEFAULT_MAX_TOKENS)
         system, rest = _split_system(messages)
 
@@ -137,7 +137,7 @@ class AnthropicClient:
     ) -> AsyncIterator[Delta]:
         await sync_to_async(check_daily_spend_cap)()
 
-        model = params.pop("model", None) or self.model
+        model: str = params.pop("model", None) or self.model  # type: ignore[assignment]
         max_tokens = params.pop("max_tokens", DEFAULT_MAX_TOKENS)
         system, rest = _split_system(messages)
 

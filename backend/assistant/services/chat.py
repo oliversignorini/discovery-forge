@@ -48,7 +48,6 @@ from assistant.models import (
     ChatRole,
     ChatSession,
     ProposedAction,
-    ProposedActionStatus,
     ProposedActionType,
 )
 from assistant.services.citations import persist_citations
@@ -132,7 +131,8 @@ def _read_tool_definitions() -> list[dict[str, Any]]:
         },
         {
             "name": "find_patterns",
-            "description": "Search reusable patterns (pattern / best_practice / anti_pattern) by name or description.",
+            "description": "Search reusable patterns (pattern / best_practice / anti_pattern) by name or "
+            "description.",
             "input_schema": {
                 "type": "object",
                 "properties": {"query": {"type": "string"}},
@@ -233,7 +233,7 @@ def _execute_propose_action(params: dict[str, Any], source_message: ChatMessage)
             raise ValueError("target_id is required for action_type=update")
         model_cls = content_type.model_class()
         assert model_cls is not None
-        target_obj: Model = model_cls.objects.get(pk=target_object_id)
+        target_obj: Model = model_cls._default_manager.get(pk=target_object_id)
         target_content_type = content_type
         target_version = target_obj.updated_at  # type: ignore[attr-defined]
     else:
@@ -335,7 +335,6 @@ async def stream_chat_turn(
 
     tool_defs = build_tool_definitions()
     proposed_actions: list[ProposedAction] = []
-    source_message: ChatMessage | None = None  # set once we have an assistant message to attach to
 
     try:
         for _ in range(MAX_TOOL_ITERATIONS):
