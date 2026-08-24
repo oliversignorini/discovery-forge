@@ -1,5 +1,8 @@
 # DiscoveryForge
 
+[![check](https://github.com/oliversignorini/discovery-forge/actions/workflows/check.yml/badge.svg)](https://github.com/oliversignorini/discovery-forge/actions/workflows/check.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 An "agentic discovery analyst" — a Django REST + React application for mapping messy business
 workflows, identifying where AI could plausibly help, and scoring those opportunities against a
 real rubric instead of a gut feeling.
@@ -228,9 +231,8 @@ Postgres container on a non-default port — to write this README._
   for the seeded demo, not for scale.
 - **`TestCase` has no create/edit UI.** A proposed test case falls back to a raw JSON editor in
   the review queue.
-- **No CI.** `make check` is the only gate, run locally before every merge. Worth reconsidering
-  before this repo takes outside contributions — noted here and in `CONTRIBUTING.md`, not
-  resolved.
+- **CI is a single job and runs the same checks as `make check`.** It is not a matrix; it tests
+  one Python version, one Node version, one database.
 - **Local only, synthetic data only.** No deployment story, no production-readiness or
   enterprise-scale claim. The seeded workspace is three business units and six workflows, with
   Claims/FNOL built out in depth and the other two left thin.
@@ -248,9 +250,9 @@ schema.
 ## Commands
 
 ```bash
-make check    # ruff + mypy(services/) + makemigrations --check --dry-run + pytest + frontend typecheck/build — the only merge gate, no CI
+make check    # ruff + mypy + makemigrations --check --dry-run + pytest + frontend typecheck/build — the same checks CI runs
 make lint     # ruff check backend
-make mypy     # mypy over discovery/opportunities/prototypes/assistant services + assistant/llm
+make mypy     # mypy over the whole backend
 make test     # pytest backend  (276 tests)
 make types    # regenerate the OpenAPI schema and the TypeScript client from it
 make seed     # docker compose up -d db, migrate, seed_demo

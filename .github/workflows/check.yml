@@ -1,0 +1,94 @@
+name: check
+
+# There is no other gate. CONTRIBUTING tells contributors to run `make check`
+# locally, but nothing enforces that, so this runs the same steps on every push
+# and pull request. Keep this file and the Makefile's `check` target in step.
+#
+# One job, not two: the frontend cannot be type-checked or built until the
+# backend has generated the OpenAPI schema and the TypeScript client from it
+# (both are build artefacts and deliberately gitignored). Running them in order
+# in one job also means CI verifies the generated-client contract end to end,
+# which is the seam most likely to drift.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: discoveryforge
+          POSTGRES_USER: discoveryforge
+          POSTGRES_PASSWORD: discoveryforge
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U discoveryforge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      POSTGRES_DB: discoveryforge
+      POSTGRES_USER: discoveryforge
+      POSTGRES_PASSWORD: discoveryforge
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5433
+      # Never a real key in CI. Every test uses the scripted fake client.
+      LLM_CLIENT: assistant.llm.fake.FakeLLMClient
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: pip install -e ".[dev]"
+
+      - name: ruff
+        run: ruff check backend
+
+      - name: mypy
+        run: mypy backend
+
+      - name: no unapplied model changes
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: pytest
+        run: pytest backend -q
+
+      # ci, not install — the lockfile is the contract, and a resolution that
+      # only works after a re-resolve is a bug worth failing on.
+      - name: install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: generate the OpenAPI schema and TypeScript client
+        run: |
+          cd backend && python manage.py spectacular --file ../frontend/openapi-schema.yaml
+          cd ../frontend && npm run types
+
+      - name: typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: build
+        working-directory: frontend
+        run: npm run build

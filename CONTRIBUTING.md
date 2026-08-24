@@ -11,11 +11,12 @@ migrate, `seed_demo`, `make types`, then the two dev servers.
 make check
 ```
 
-runs ruff, mypy over the `services/` layer, `makemigrations --check --dry-run`, the full pytest
-suite, and the frontend typecheck + build. **There is no CI.** This repo has no automated gate at
-all — `make check` run locally, by you, before you open a PR, is the only thing standing between a
-broken change and `main`. Run it. If it's slow, that's still faster than someone else finding out
-it was broken.
+runs ruff, mypy over the whole backend, `makemigrations --check --dry-run`, the full pytest
+suite, and the frontend typecheck + build.
+
+CI (`.github/workflows/check.yml`) runs the same steps on every push and pull request, so you will
+find out either way — but find out locally first. If it's slow, that's still faster than a red
+build. The two are meant to stay in step: **if you change one, change the other.**
 
 `makemigrations --check --dry-run` matters more than it looks: it's the one check that would have
 caught competing migrations if this project were still being built across parallel branches. Don't
