@@ -5,6 +5,7 @@ All data here is synthetic — no real names, no real claim data.
 """
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -114,10 +115,24 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Seed complete."))
 
     def _seed_user(self):
-        user, _ = User.objects.get_or_create(
-            username="demo.analyst", defaults={"email": "demo.analyst@example.com"}
-        )
-        return user
+        """Seed one user per role, each in its Group with a usable password.
+
+        The role Groups are created by common.0002_role_groups, but a group with
+        no members cannot demonstrate anything: the 403 paths and the reviewer-only
+        proposal flow are only visible if you can actually log in as each role.
+        Local synthetic demo data only — the password is deliberately trivial.
+        """
+        users = {}
+        for username, role in (("demo.analyst", "analyst"), ("demo.reviewer", "reviewer")):
+            user, _ = User.objects.get_or_create(
+                username=username, defaults={"email": f"{username}@example.com"}
+            )
+            if not user.has_usable_password():
+                user.set_password("demo")
+                user.save(update_fields=["password"])
+            user.groups.set([Group.objects.get(name=role)])
+            users[role] = user
+        return users["analyst"]
 
     def _seed_patterns(self):
         patterns = {}
