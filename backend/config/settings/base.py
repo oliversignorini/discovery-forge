@@ -99,7 +99,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.CursorPagination",
+    "DEFAULT_PAGINATION_CLASS": "common.pagination.DefaultCursorPagination",
     "PAGE_SIZE": 25,
     "DEFAULT_FILTER_BACKENDS": ("django_filters.rest_framework.DjangoFilterBackend",),
 }
@@ -114,6 +114,14 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Agentic Discovery Analyst",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # ScoreLevel (1-5) and DataReadinessTriState back several fields across
+    # discovery/opportunities — collapse the per-field enums spectacular would
+    # otherwise generate (ImpactEnum, PainLevelEnum, ...) into one shared type
+    # each, so the generated TS client has one enum, not five near-duplicates.
+    "ENUM_NAME_OVERRIDES": {
+        "ScoreLevelEnum": "discovery.models.ScoreLevel.choices",
+        "DataReadinessTriStateEnum": "opportunities.models.DataReadinessTriState.choices",
+    },
 }
 
 # Django 6.0 Tasks API — backend is overridden per environment.
