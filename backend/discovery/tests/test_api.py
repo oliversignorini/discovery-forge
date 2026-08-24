@@ -109,3 +109,47 @@ def test_reviewer_can_also_write_discovery_data(reviewer_client):
     """design §10: reviewer has everything analyst has, plus review powers."""
     resp = reviewer_client.post("/api/business-units/", {"name": "Finance"})
     assert resp.status_code == 201
+
+
+def test_reorder_steps_endpoint_renumbers_via_service(analyst_client):
+    workflow = WorkflowFactory()
+    s1 = WorkflowStepFactory(workflow=workflow, sequence=1)
+    s2 = WorkflowStepFactory(workflow=workflow, sequence=2)
+    s3 = WorkflowStepFactory(workflow=workflow, sequence=3)
+
+    resp = analyst_client.post(
+        f"/api/workflows/{workflow.id}/reorder-steps/",
+        {"ordered_step_ids": [s3.id, s1.id, s2.id]},
+        format="json",
+    )
+
+    assert resp.status_code == 200
+    by_id = {row["id"]: row["sequence"] for row in resp.data["results"]}
+    assert by_id == {s3.id: 1, s1.id: 2, s2.id: 3}
+
+
+def test_reorder_steps_rejects_ids_outside_workflow(analyst_client):
+    workflow = WorkflowFactory()
+    own_step = WorkflowStepFactory(workflow=workflow, sequence=1)
+    foreign_step = WorkflowStepFactory(sequence=1)
+
+    resp = analyst_client.post(
+        f"/api/workflows/{workflow.id}/reorder-steps/",
+        {"ordered_step_ids": [own_step.id, foreign_step.id]},
+        format="json",
+    )
+
+    assert resp.status_code == 400
+
+
+def test_reorder_steps_requires_write_role(no_role_client):
+    workflow = WorkflowFactory()
+    step = WorkflowStepFactory(workflow=workflow, sequence=1)
+
+    resp = no_role_client.post(
+        f"/api/workflows/{workflow.id}/reorder-steps/",
+        {"ordered_step_ids": [step.id]},
+        format="json",
+    )
+
+    assert resp.status_code == 403
