@@ -1,0 +1,131 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header }}</a></div>
+{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* Slate + amber, mirroring frontend/src/index.css (design §5). Light values
+     go on the same selector pair Django uses, so an explicit light choice still
+     beats the prefers-color-scheme block below. */
+  html[data-theme="light"], :root {
+    --primary: #0f172a;              /* slate-900  — header/nav ground */
+    --secondary: #1e293b;            /* slate-800 */
+    --accent: #f59e0b;               /* amber-500  — reserved for actions */
+    --primary-fg: #f8fafc;           /* slate-50 */
+
+    --body-fg: #0f172a;
+    --body-bg: #f8fafc;
+    --body-quiet-color: #64748b;     /* slate-500 */
+    --body-medium-color: #334155;    /* slate-700 */
+    --body-loud-color: #020617;      /* slate-950 */
+
+    --header-color: #cbd5e1;         /* slate-300 */
+    --header-branding-color: #f59e0b;
+    --header-bg: #0f172a;
+    --header-link-color: #f8fafc;
+
+    --breadcrumbs-fg: #cbd5e1;
+    --breadcrumbs-link-fg: #f8fafc;
+    --breadcrumbs-bg: #1e293b;
+
+    --link-fg: #b45309;              /* amber-700 — readable on near-white */
+    --link-hover-color: #92400e;     /* amber-800 */
+    --link-selected-fg: #0f172a;
+
+    --hairline-color: #e2e8f0;       /* slate-200 */
+    --border-color: #cbd5e1;         /* slate-300 */
+
+    --darkened-bg: #f1f5f9;          /* slate-100 */
+    --selected-bg: #e2e8f0;
+    --selected-row: #fef3c7;         /* amber-100 */
+
+    --button-fg: #f8fafc;
+    --button-bg: #334155;            /* slate-700 — secondary actions */
+    --button-hover-bg: #1e293b;
+    --default-button-bg: #f59e0b;    /* amber-500 — the primary action */
+    --default-button-hover-bg: #d97706;
+    --delete-button-bg: #b91c1c;
+    --delete-button-hover-bg: #991b1b;
+
+    --object-tools-bg: #334155;
+    --object-tools-hover-bg: #0f172a;
+  }
+
+  /* Amber is light — primary buttons need slate text, not white. */
+  .button.default, input[type=submit].default, .submit-row input.default {
+    color: #0f172a;
+    font-weight: 600;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --primary: #1e293b;
+      --primary-fg: #f8fafc;
+      --body-fg: #e2e8f0;
+      --body-bg: #0b1120;
+      --body-quiet-color: #94a3b8;   /* slate-400 */
+      --body-medium-color: #cbd5e1;
+      --body-loud-color: #f8fafc;
+      --header-bg: #020617;
+      --breadcrumbs-bg: #1e293b;
+      --link-fg: #fbbf24;            /* amber-400 */
+      --link-hover-color: #fcd34d;
+      --link-selected-fg: #fbbf24;
+      --hairline-color: #1e293b;
+      --border-color: #334155;
+      --darkened-bg: #111a2e;
+      --selected-bg: #172033;
+      --selected-row: #422006;       /* amber-950 */
+      --object-tools-bg: #334155;
+      --object-tools-hover-bg: #475569;
+    }
+  }
+  html[data-theme="dark"] {
+    --primary: #1e293b;
+    --primary-fg: #f8fafc;
+    --body-fg: #e2e8f0;
+    --body-bg: #0b1120;
+    --body-quiet-color: #94a3b8;
+    --body-medium-color: #cbd5e1;
+    --body-loud-color: #f8fafc;
+    --header-bg: #020617;
+    --breadcrumbs-bg: #1e293b;
+    --link-fg: #fbbf24;
+    --link-hover-color: #fcd34d;
+    --link-selected-fg: #fbbf24;
+    --hairline-color: #1e293b;
+    --border-color: #334155;
+    --darkened-bg: #111a2e;
+    --selected-bg: #172033;
+    --selected-row: #422006;
+    --object-tools-bg: #334155;
+    --object-tools-hover-bg: #475569;
+  }
+
+  /* Score/status pills used by computed columns in the changelists. */
+  .df-pill {
+    display: inline-block; padding: 1px 8px; border-radius: 9999px;
+    font-size: 0.75rem; font-weight: 600; line-height: 1.6;
+    border: 1px solid var(--border-color);
+  }
+  .df-pill--good { background: #dcfce7; border-color: #86efac; color: #14532d; }
+  .df-pill--warn { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+  .df-pill--bad  { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+  .df-pill--none { background: var(--darkened-bg); color: var(--body-quiet-color); }
+  @media (prefers-color-scheme: dark) {
+    .df-pill--good { background: #052e16; border-color: #166534; color: #bbf7d0; }
+    .df-pill--warn { background: #422006; border-color: #92400e; color: #fde68a; }
+    .df-pill--bad  { background: #450a0a; border-color: #991b1b; color: #fecaca; }
+  }
+  html[data-theme="dark"] .df-pill--good { background: #052e16; border-color: #166534; color: #bbf7d0; }
+  html[data-theme="dark"] .df-pill--warn { background: #422006; border-color: #92400e; color: #fde68a; }
+  html[data-theme="dark"] .df-pill--bad  { background: #450a0a; border-color: #991b1b; color: #fecaca; }
+</style>
+{% endblock %}
