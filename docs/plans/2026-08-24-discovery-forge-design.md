@@ -70,6 +70,7 @@ Everything else exists to make those three demonstrable.
 - Views contain no business logic. They validate, delegate to a service, and serialise.
 - React contains no business logic. Scores, verdicts and recommendations arrive computed.
 - `assistant` may import domain apps. Domain apps never import `assistant` — enforced by a test.
+- ▲ `common` is the **foundation layer**: everything may depend on it, it depends on nothing above it. In particular `common` must never hold a FK to `assistant`, even a lazy string one — that inverts the layering and makes `common`'s migrations depend on `assistant`'s. The architecture test covers `common` too.
 - Only services write `AuditEvent`. Views and serializers never do.
 - No code path exists from an LLM response to a domain-table write. Asserted by a test.
 
@@ -147,7 +148,7 @@ Changes from the brief are marked ▲. Every model inherits `TimeStampedModel` (
 
 ### 4.4 patterns
 
-**`ReusablePattern`** ▲ — name, polarity *(pattern / best_practice / anti_pattern)*, description, when_to_use, risks, `is_seeded`, `created_via_proposal` FK (nullable).
+**`ReusablePattern`** ▲ — name, polarity *(pattern / best_practice / anti_pattern)*, description, when_to_use, risks, `is_seeded`, `created_via_proposal_id` (see §6 — an id, deliberately not a FK).
 ▲ `BestPractice` and `AntiPattern` are cut — they were this model with a different sign.
 
 **`PatternExample`** — pattern FK, generic FK to a workflow or opportunity, notes.
@@ -166,7 +167,7 @@ Changes from the brief are marked ▲. Every model inherits `TimeStampedModel` (
 
 ### 4.6 common
 
-**`AuditEvent`** — actor FK (nullable), verb, generic FK target, `before` / `after` JSON, `source` *(human / ai_proposal / system)*, `proposed_action` FK (nullable), request_id.
+**`AuditEvent`** — actor FK (nullable), verb, generic FK target, `before` / `after` JSON, `source` *(human / ai_proposal / system)*, ▲ `proposed_action_id` (an id, **not** a FK — `common` is the foundation layer and must never depend on `assistant`; see §6), request_id.
 
 ---
 
@@ -230,12 +231,16 @@ applied_object_id  set after acceptance
 target_version     target.updated_at captured at propose time
 ```
 
+**Provenance is an id, never a FK.** The four proposable types each carry `created_via_proposal_id = PositiveBigIntegerField(null=True)` — no database constraint, no reverse relation, no import of `assistant`. The dependency rule in §3 wins over the convenience of a real FK.
+
+`ProposedAction.applied_content_type` / `applied_object_id` is the **canonical** link: a real generic FK, living in the app allowed to know both sides, and the direction you query when asking "what did this proposal create". `created_via_proposal_id` is a deliberate denormalisation the other way, earning its place by answering "was this row AI-originated?" on a list query with no cross-app join — exactly what the UI badge needs. Only `assistant.services.proposals` writes it, and nothing may `select_related` through it.
+
 **Acceptance** (`assistant/services/proposals.py`):
 
 1. Permission check — `reviewer` or `admin` only. `analyst` gets 403, tested explicitly.
 2. Concurrency check — if `target.updated_at != target_version`, return 409 with a conflict payload for the reviewer to resolve. No silent overwrite.
 3. Validation — the payload runs through **the same DRF serializer the public API uses**, at accept time, not propose time. This is the demonstration that the AI path has no privileged back door.
-4. Write inside a transaction; set `applied_object_id`; set `created_via_proposal` on the created row so provenance survives.
+4. Write inside a transaction; set `applied_content_type` / `applied_object_id`; set `created_via_proposal_id` on the created row so provenance survives.
 5. Emit `AuditEvent` with `source=ai_proposal`.
 
 "Edit then accept" replaces `payload` before step 3 and records `edited_accepted`.
