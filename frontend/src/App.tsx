@@ -8,6 +8,7 @@ import { OpportunityDetail } from '@/routes/OpportunityDetail'
 import { OpportunityEdit } from '@/routes/OpportunityEdit'
 import { OpportunityRegister } from '@/routes/OpportunityRegister'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
+import { ReviewQueue } from '@/routes/ReviewQueue'
 import { WorkflowCreate } from '@/routes/WorkflowCreate'
 import { WorkflowDetail } from '@/routes/WorkflowDetail'
 import { WorkflowEdit } from '@/routes/WorkflowEdit'
@@ -33,6 +34,7 @@ function App() {
                 <Route path="opportunities/new" element={<OpportunityCreate />} />
                 <Route path="opportunities/:id" element={<OpportunityDetail />} />
                 <Route path="opportunities/:id/edit" element={<OpportunityEdit />} />
+                <Route path="review" element={<ReviewQueue />} />
               </Route>
             </Route>
           </Routes>

@@ -13,6 +13,7 @@ urlpatterns = [
     ),
     path("api/auth/token/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("api/", include("common.urls")),
     path("api/", include("discovery.urls")),
     path("api/", include("opportunities.urls")),
     path("api/", include("prototypes.urls")),

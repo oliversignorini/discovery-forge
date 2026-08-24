@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/workflows', label: 'Workflows', end: false },
   { to: '/opportunities', label: 'Opportunities', end: false },
+  { to: '/review', label: 'Review queue', end: false },
 ]
 
 export function AppShell() {

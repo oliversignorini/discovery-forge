@@ -59,6 +59,10 @@ class ChatSessionViewSet(ModelViewSet):
     serializer_class = ChatSessionSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "head", "options"]
+    # Lets the chat panel find-or-create the one session for a given
+    # workflow/opportunity/prototype page instead of creating a new session
+    # on every visit (frontend-review scope — no other worktree needed this).
+    filterset_fields = ["context_type", "context_id"]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -151,6 +155,7 @@ class ProposedActionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, Ge
     ).prefetch_related("citations")
     serializer_class = ProposedActionSerializer
     permission_classes = [IsAuthenticated]
+    filterset_fields = ["status"]
 
     def get_permissions(self):
         if self.action in {"accept", "reject"}:
