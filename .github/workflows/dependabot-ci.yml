@@ -1,0 +1,75 @@
+# Dependabot PRs only: install, lint, typecheck, unit tests (no e2e). Steps skip
+# stacks the repo doesn't have. Runs on the VPS's throwaway pool (label
+# ollie-vps-ephemeral, dotfiles vps/ci-ephemeral): a fresh container per job
+# with no secrets, mounts or Docker socket, since a bumped package's install
+# scripts are untrusted code.
+#
+# Never merges: these are light checks, and this file cannot see whether the
+# repo's full ones passed. A repo whose full CI runs on Dependabot PRs may merge
+# minor/patch from that workflow, in a job that `needs` every other job and pins
+# the head commit (example: `automerge` in oliversignorini/ballast ci.yml).
+name: dependabot-ci
+on: pull_request
+
+permissions:
+  contents: read # untrusted code runs here: no write token
+
+concurrency:
+  group: dependabot-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: [self-hosted, ollie-vps-ephemeral]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # uv first: a Node bootstrap may sync a nested Python app (apps/api/uv.lock).
+      - if: hashFiles('**/uv.lock') != ''
+        uses: astral-sh/setup-uv@v10.3.3 # no floating major tags since v8
+
+      # Node: pnpm or npm, by lockfile. Setup is the repo's .github/ci-setup.sh,
+      # else its `bootstrap` script (e.g. builds packages tests import), else a
+      # bare install. Scripts that don't exist are skipped.
+      - if: hashFiles('pnpm-lock.yaml') != ''
+        uses: pnpm/action-setup@v6
+      - if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: ${{ hashFiles('pnpm-lock.yaml') != '' && 'pnpm' || 'npm' }}
+      - if: hashFiles('package.json') != ''
+        run: |
+          if [ -f pnpm-lock.yaml ]; then pm=pnpm; else pm=npm; fi
+          if [ -f .github/ci-setup.sh ]; then bash .github/ci-setup.sh
+          elif node -e 'process.exit(require("./package.json").scripts?.bootstrap ? 0 : 1)'; then $pm run bootstrap
+          elif [ $pm = pnpm ]; then pnpm install --frozen-lockfile; else npm ci; fi
+          $pm run --if-present lint
+          $pm run --if-present typecheck
+          $pm run --if-present test:unit || $pm run --if-present test
+
+      # Python: uv projects only.
+      - if: hashFiles('uv.lock') != ''
+        run: |
+          uv sync --frozen
+          if uv run --frozen ruff --version >/dev/null 2>&1; then uv run --frozen ruff check .; fi
+          if uv run --frozen pytest --version >/dev/null 2>&1; then uv run --frozen pytest -m "not e2e"; fi
+
+      # Rust.
+      - if: hashFiles('Cargo.lock') != ''
+        run: cargo check --all-targets && cargo test --lib
+
+      # PHP.
+      - if: hashFiles('composer.lock') != ''
+        run: |
+          composer install --no-interaction --prefer-dist
+          if [ -x vendor/bin/phpunit ]; then vendor/bin/phpunit --testsuite Unit || vendor/bin/phpunit; fi
+
+      # Generated files: a repo's .github/ci-generate.sh rebuilds them (an API
+      # spec, a typed client). A bump that changes them must fail here.
+      - if: hashFiles('.github/ci-generate.sh') != ''
+        run: bash .github/ci-generate.sh && git diff --exit-code
